@@ -1,211 +1,775 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>SteelSource → Odoo Coil Converter</title>
-<script src="https://cdn.jsdelivr.net/npm/xlsx-js-style@1.2.0/dist/xlsx.bundle.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Steelsource · Odoo Upload Builder</title>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exceljs/4.4.0/exceljs.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <style>
-  :root{--navy:#1b2636;--navy2:#2b3a52;--accent:#3d6bb3;--yellow:#FFF2CC;--blue:#DDEBF7;--orange:#FCE4D6;--line:#e4e8ee;--muted:#6b7684;}
-  *{box-sizing:border-box;} body{font-family:-apple-system,"Segoe UI",Arial,Helvetica,sans-serif;margin:0;background:#eef1f5;color:#1f2733;}
-  header{background:linear-gradient(120deg,#141c28 0%,#1b2636 55%,#2b3a52 100%);color:#fff;padding:22px 28px;display:flex;align-items:center;gap:20px;box-shadow:0 2px 14px rgba(0,0,0,.18);}
-  .logo{height:62px;width:auto;flex:0 0 auto;}
-  header .ht{border-left:1px solid rgba(255,255,255,.18);padding-left:20px;}
-  header h1{margin:0;font-size:19px;font-weight:700;letter-spacing:.2px;}
-  header p{margin:4px 0 0;font-size:12.5px;opacity:.82;max-width:640px;}
-  .wrap{max-width:1080px;margin:0 auto;padding:26px 20px 60px;}
-  .card{background:#fff;border:1px solid var(--line);border-radius:12px;padding:22px;margin-bottom:20px;box-shadow:0 1px 3px rgba(20,28,40,.06);}
-  .card h2{margin:0 0 4px;font-size:15px;color:var(--navy);} .card .sub{font-size:12.5px;color:var(--muted);margin:0 0 16px;}
-  .tabs{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap;}
-  .tab{padding:9px 18px;border:1px solid var(--line);border-radius:8px;background:#f5f7fa;cursor:pointer;font-size:13.5px;font-weight:600;color:#44505f;transition:.15s;}
-  .tab:hover{border-color:#c4ccd6;} .tab.active{background:var(--navy);color:#fff;border-color:var(--navy);}
-  label{font-size:12.5px;font-weight:700;display:block;margin:12px 0 5px;color:#39434f;}
-  input[type=text],input[type=number],textarea,select{width:100%;padding:9px 11px;border:1px solid #cfd6df;border-radius:8px;font-size:14px;background:#fff;transition:.15s;}
-  input:focus,textarea:focus,select:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 3px rgba(61,107,179,.12);}
-  textarea{min-height:150px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px;}
-  .drop{border:2px dashed #c3ccd8;border-radius:10px;padding:22px;text-align:center;background:#fafbfd;cursor:pointer;transition:.15s;}
-  .drop:hover{border-color:var(--accent);background:#f5f8fd;} .drop input{display:none;} .drop .big{font-size:15px;font-weight:700;color:var(--navy);} .drop .sm{font-size:12px;color:var(--muted);margin-top:4px;}
-  .row{display:flex;gap:14px;flex-wrap:wrap;} .row>div{flex:1;min-width:150px;}
-  button.go{background:var(--navy);color:#fff;border:none;padding:12px 26px;border-radius:9px;font-size:14.5px;font-weight:700;cursor:pointer;margin-top:18px;letter-spacing:.2px;transition:.15s;}
-  button.go:hover{background:#243247;} button.go:disabled{opacity:.5;cursor:default;}
-  button.ghost{background:#fff;color:var(--navy);border:1px solid var(--navy);}
-  .note{font-size:12px;color:var(--muted);margin-top:8px;line-height:1.55;}
-  table{border-collapse:collapse;width:100%;font-size:11.5px;margin-top:14px;} th,td{border:1px solid #e6eaef;padding:5px 7px;text-align:left;white-space:nowrap;}
-  th{background:var(--navy);color:#fff;position:sticky;top:0;font-weight:600;} tr:nth-child(even) td{background:#fafbfc;}
-  .scroll{max-height:400px;overflow:auto;border:1px solid var(--line);border-radius:10px;}
-  .ex{background:var(--yellow)!important;} .su{background:var(--blue)!important;} .rv{background:var(--orange)!important;}
-  .summary{font-size:14px;margin:4px 0 14px;font-weight:600;} .pill{display:inline-block;padding:3px 12px;border-radius:14px;margin-right:8px;font-size:12px;font-weight:700;}
-  details{margin-top:12px;} summary{cursor:pointer;font-weight:700;font-size:13px;color:var(--navy);} .hide{display:none;}
-  #prog{font-size:13px;color:var(--accent);margin-top:10px;font-weight:700;}
-  .foot{text-align:center;font-size:11.5px;color:#9aa4b0;margin-top:10px;}
-</style></head>
+:root{--navy:#1F4E78;--steel:#5b6b7a;--line:#d7dde3;--bg:#f4f6f8;--yel:#fff59d;--ok:#1b7f4b;--bad:#b3261e}
+*{box-sizing:border-box}
+body{margin:0;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:#1d2733}
+header{background:var(--navy);color:#fff;padding:14px 22px;display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header h1{font-size:18px;margin:0;font-weight:600}
+header span{opacity:.75;font-size:13px}
+main{padding:18px 22px;max-width:1600px;margin:auto}
+.card{background:#fff;border:1px solid var(--line);border-radius:8px;padding:14px 16px;margin-bottom:14px}
+.card h2{font-size:14px;margin:0 0 10px;color:var(--navy);text-transform:uppercase;letter-spacing:.04em}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px 14px}
+label{display:block;font-size:12px;color:var(--steel);margin-bottom:3px}
+input[type=text],input[type=number],select,textarea{width:100%;padding:7px 8px;border:1px solid var(--line);border-radius:5px;font:inherit;background:#fff}
+textarea{min-height:90px;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12px}
+.drop{border:2px dashed #9fb3c8;border-radius:8px;padding:22px;text-align:center;color:var(--steel);cursor:pointer;background:#fafcfe}
+.drop.over{background:#e7f0fa;border-color:var(--navy)}
+.drop b{color:var(--navy)}
+button{background:var(--navy);color:#fff;border:0;border-radius:5px;padding:8px 14px;font:inherit;font-weight:600;cursor:pointer}
+button.sec{background:#e7ecf1;color:var(--navy)}
+button.danger{background:#fbe9e7;color:var(--bad)}
+button:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chk{display:flex;align-items:center;gap:6px;font-size:13px;color:#1d2733}
+.log{font-size:12px;color:var(--steel);margin-top:8px;white-space:pre-wrap}
+.log .err{color:var(--bad)} .log .ok{color:var(--ok)}
+.tablewrap{overflow:auto;max-height:65vh;border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;font-size:12px;min-width:100%}
+th{position:sticky;top:0;background:var(--navy);color:#fff;font-weight:600;padding:6px;white-space:nowrap;z-index:1}
+td{border-bottom:1px solid #eef1f4;padding:2px 3px;white-space:nowrap}
+td input{border:1px solid transparent;padding:3px 4px;border-radius:3px;width:100%;min-width:60px;font:inherit;background:transparent}
+td input:focus{border-color:var(--navy);background:#fff;outline:none}
+td.flag input{background:var(--yel)}
+td.w-name input{min-width:130px} td.w-cat input{min-width:240px} td.w-com input{min-width:300px} td.w-surf input{min-width:170px}
+td.del button{padding:2px 7px;font-size:11px}
+.sum{display:flex;gap:22px;flex-wrap:wrap;font-size:13px}
+.sum b{font-size:18px;color:var(--navy);display:block}
+.pill{display:inline-block;background:var(--yel);padding:1px 7px;border-radius:10px;font-size:12px;margin:2px}
+details summary{cursor:pointer;color:var(--navy);font-weight:600}
+.muted{color:var(--steel);font-size:12px}
+.gtab td,.gtab th{padding:3px 6px} .gtab th{position:static}
+footer{text-align:center;color:var(--steel);font-size:12px;padding:20px}
+</style>
+</head>
 <body>
 <header>
-  <svg class="logo" viewBox="0 0 470 150" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="SteelSource">
-  <defs>
-    <linearGradient id="dgrad" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#2b3a52"/><stop offset="0.55" stop-color="#1b2636"/><stop offset="1" stop-color="#4a5d78"/>
-    </linearGradient>
-    <linearGradient id="tgrad" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#eef2f7"/><stop offset="0.5" stop-color="#9fb0c4"/><stop offset="1" stop-color="#5f7390"/>
-    </linearGradient>
-  </defs>
-  <path d="M6 6 L96 6 A69 69 0 0 1 96 144 L6 144 Z" fill="url(#dgrad)"/>
-  <text x="150" y="86" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="30" letter-spacing="1" fill="#d7dee8">STEEL<tspan fill="#95a5b8">SOURCE</tspan></text>
-</svg>
-  <div class="ht">
-    <h1>Coil → Odoo Upload Converter</h1>
-    <p>Reads images (OCR), PDFs and Excel &middot; builds the 25-column Odoo upload with categories matched to the master list, gauge from thickness, and color-coded review.</p>
-  </div>
+  <h1>Steelsource · Odoo Upload Builder</h1>
+  <span>Invoices, bid lists, slitter work orders, field rejects, screenshots → Odoo coil upload (.xlsx)</span>
 </header>
-<div class="wrap">
-  <div class="card">
-    <h2>1 &middot; Input</h2><p class="sub">Choose how to bring in the coils.</p>
-    <div class="tabs">
-      <div class="tab active" data-mode="file" onclick="setMode('file')">Excel / PDF / Image</div>
-      <div class="tab" data-mode="card" onclick="setMode('card')">Paste text</div>
-    </div>
-    <div id="filePane">
-      <label for="file">1. Upload a file</label>
-      <label class="drop" for="file"><div class="big">Drop or choose a file</div><div class="sm">Excel (.xlsx/.xls/.csv) &middot; PDF &middot; Image (.png/.jpg) — OCR runs automatically</div>
-      <input type="file" id="file" accept=".xlsx,.xls,.csv,.pdf,.png,.jpg,.jpeg" onchange="onFile()"></label>
-      <div id="prog"></div>
-      <label class="hide" id="ocrLbl" style="margin-top:12px">2. Review the extracted text, fix anything, then Convert</label>
-      <textarea id="ocrText" class="hide"></textarea>
-    </div>
-    <div id="cardPane" class="hide">
-      <label>Paste card(s) or table text</label>
-      <textarea id="cardText" placeholder="Paste text here. Multiple 'Order#' cards OK."></textarea>
-    </div>
-    <div class="row">
-      <div><label>Internal reference (PO)</label><input type="text" id="intref" placeholder="e.g. P01009 (blank=coil#)"></div>
-      <div><label>Tag#</label><input type="text" id="tag" placeholder="e.g. MX (optional)"></div>
-      <div><label>Price override ($/CWT)</label><input type="number" id="price" step="0.01" placeholder="blank=file price"></div>
-      <div><label>Markup (¢/lb)</label><input type="number" id="markup" step="0.01" placeholder="e.g. 2"></div>
-    </div>
-    <div class="row">
-      <div><label>Force gauge</label><input type="number" id="forcega" placeholder="blank=from thickness"></div>
-      <div><label>WBBHPFRP filter</label><select id="adfilter"><option value="Accepted">Accepted only</option><option value="all">All rows</option></select></div>
-    </div>
-    <button class="go" id="goBtn" onclick="run()">Convert</button>
-  </div>
+<main>
 
-  <div class="card hide" id="resultCard">
-    <h2>Result</h2>
-    <div class="summary" id="summary"></div>
-    <button class="go" onclick="downloadXlsx()">Download Odoo .xlsx</button>
-    <div class="scroll"><table id="preview"></table></div>
-    <details><summary>Legend & rules</summary>
-      <p class="note"><span class="pill ex">yellow</span>exact &nbsp;<span class="pill su">blue</span>closest (check width) &nbsp;<span class="pill rv">orange</span>REVIEW</p>
-      <p class="note">Gauge from thickness (GAUGE LIST 2023); Low Carbon→GR50, Full Hard→GR80; Cost=$/CWT÷100 (+markup); bare=GVLM/HDG, painted=PPGL/PPGI; wide/no-slit galv→master categories.</p>
-    </details>
+<section class="card">
+  <h2>1 · Order details</h2>
+  <div class="grid">
+    <div><label>Internal reference (PO / SO / PXG) *</label><input id="iref" type="text" placeholder="e.g. P01585 or PXG/00183 - P01212"></div>
+    <div><label>Price per CWT override (optional)</label><input id="cwt" type="number" step="0.01" placeholder="e.g. 18.00 → $0.18/lb"></div>
+    <div><label>Location / plant note (optional)</label><input id="loc" type="text" placeholder="e.g. Precoat Houston TX"></div>
+    <div><label>Split export</label>
+      <select id="split"><option value="">One file</option><option value="load">One file per Load</option><option value="location">One file per location / plant</option><option value="mill">One file per master / mill coil</option><option value="halves">Two halves</option></select></div>
   </div>
+  <div class="row" style="margin-top:10px">
+    <label class="chk"><input type="checkbox" id="onlyAcc" checked> Bid lists: only "Accepted" rows</label>
+    <label class="chk"><input type="checkbox" id="pxg"> PXG / processing output (leave Cost blank)</label>
+  </div>
+</section>
 
-  <div class="card"><details><summary>Publish as a GitHub Pages link for your team</summary>
-    <ol class="note" style="line-height:1.7">
-      <li>New GitHub repo (e.g. <b>coil-converter</b>), set <b>Public</b>.</li>
-      <li><b>Add file → Upload files</b>, drag in this <b>index.html</b>, Commit.</li>
-      <li><b>Settings → Pages</b> → Source = Deploy from a branch → Branch <b>main</b> /root → Save.</li>
-      <li>~1 min later your link: <code>https://&lt;user&gt;.github.io/coil-converter/</code> — share it with the team.</li>
-      <li>Update later by re-uploading a new index.html.</li>
-    </ol></details></div>
-</div>
+<section class="card">
+  <h2>2 · Add source files</h2>
+  <div id="drop" class="drop">
+    <b>Drop files here</b> or click to choose<br>
+    <span class="muted">.xlsx · .xls · .csv · .pdf (Precoat invoices, SDI field rejects, slitter work orders, coil lists) · .png/.jpg screenshots (OCR) · .txt</span>
+    <input id="file" type="file" multiple accept=".xlsx,.xls,.xlsm,.csv,.pdf,.png,.jpg,.jpeg,.webp,.txt" hidden>
+  </div>
+  <details style="margin-top:10px"><summary>…or paste text (copied tables, emails, OCR output)</summary>
+    <textarea id="paste" placeholder="Paste here, then click Read text"></textarea>
+    <div class="row" style="margin-top:6px"><button class="sec" id="readPaste">Read text</button></div>
+  </details>
+  <div id="log" class="log"></div>
+</section>
+
+<section class="card">
+  <h2>3 · Review &amp; fix <span class="muted" style="text-transform:none;letter-spacing:0">— yellow = needs a value or check. Edit any cell; category/gauge recalc automatically.</span></h2>
+  <div class="row" style="margin-bottom:8px">
+    <button class="sec" id="addRow">+ Add row</button>
+    <button class="sec" id="recalc">Recalculate</button>
+    <button class="danger" id="clearAll">Clear all</button>
+    <span style="flex:1"></span>
+    <button id="export" disabled>Download Odoo upload (.xlsx)</button>
+  </div>
+  <div class="tablewrap"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+  <datalist id="catList"></datalist>
+</section>
+
+<section class="card">
+  <h2>4 · Summary</h2>
+  <div id="summary" class="sum muted">No coils yet.</div>
+</section>
+
+<section class="card">
+  <h2>Settings</h2>
+  <details><summary>Product categories (<span id="catCount">0</span>)</summary>
+    <p class="muted">Upload a fresh Odoo export (Inventory → Configuration → Product Categories → select all → Export "Display Name") as .xlsx/.csv, or edit the list below (one per line). Saved in this browser.</p>
+    <div class="row"><input type="file" id="catFile" accept=".xlsx,.xls,.csv"><button class="sec" id="catReset">Reset to built-in list</button></div>
+    <textarea id="catText" style="min-height:200px;margin-top:8px"></textarea>
+    <div class="row" style="margin-top:6px"><button class="sec" id="catSave">Save list</button></div>
+  </details>
+  <details style="margin-top:10px"><summary>Gauge table (thickness → gauge)</summary>
+    <p class="muted">Used only when the source gives thickness but no gauge. Edit ranges as needed.</p>
+    <table class="gtab"><thead><tr><th>Gauge</th><th>Min thick.</th><th>Max thick.</th></tr></thead><tbody id="gBody"></tbody></table>
+    <div class="row" style="margin-top:6px"><button class="sec" id="gSave">Save gauges</button><button class="sec" id="gReset">Reset</button></div>
+  </details>
+  <details style="margin-top:10px"><summary>Rules this tool applies</summary>
+    <ul class="muted">
+      <li>One row per coil, template columns of "Odoo Upload - P00858". Purchase/Sold TRUE, Goods, invoicing policy <i>order</i>, unit lb, Sales Price 0.</li>
+      <li>Precoat coils named <code>01 PP NNNNNNNN CC</code> (plant from invoice #, zero-padded). Mill coil # from the invoice when shown.</li>
+      <li>Cost = price per CWT ÷ 100, checked against the invoice amount. PXG outputs: Cost left blank.</li>
+      <li>Type: painted galvalume (AZ/ZLAM/CTGL) = PPGL · painted galvanized (G30–G90) = PPGI · bare galvalume = GVLM · bare galvanized = HDG.</li>
+      <li>Category = same gauge + type at the closest width in your list (within 1.25"; slit widths must match), else a fitting range category, else blank &amp; yellow. Never invents a name.</li>
+      <li>"Granite City" = PCM Northgate in Odoo. Precoat purchases: one file per plant (use Split → location).</li>
+      <li>Nothing is sent anywhere: files are read in your browser only. This tool never changes Odoo.</li>
+    </ul>
+  </details>
+</section>
+<footer>Steelsource North America · Odoo Upload Builder · runs 100% in your browser</footer>
+</main>
 
 <script>
-const MASTER = ["All / 1/2\" HR Master Coil", "All / 1/2\" HR Plate", "All / 1/4\" HR Plate", "All / 1/4\" x 60 HR Master Coil", "All / 1/4\" x 60\" HR Plate", "All / 10GA HDG Master", "All / 10GA HDG Plate (120\")", "All / 10GA HR Master (43\" - 54.99\")", "All / 10GA HR Master (55\" - 64.99\")", "All / 10GA HR Master (65\"+)", "All / 10GA HR Plate (120\")", "All / 10GA HR Plate (241\")", "All / 10GA x 60 HR Master", "All / 11GA HR Plate", "All / 11GA x HR Master", "All / 12GA HDG Master", "All / 12GA HR Master", "All / 12GA HR RO Master", "All / 12GA HR RO Slit coils", "All / 12GA HR Slit coils", "All / 12GA x 13.9375 HDG (SEC)", "All / 12GA x 13.9375 HR RO", "All / 12GA x 15.9375 HDG (SEC)", "All / 12GA x 16.9375 HDG (SEC)", "All / 12GA x HR Master (30\" - 49.99\")", "All / 12GA x HR Master (50\" - 59.99\")", "All / 13GA HDG Master", "All / 14GA HDG Master", "All / 14GA HR RO Master", "All / 14GA HR RO Slit Coils", "All / 14GA x 10.9375 HR RO", "All / 14GA x 15.9375 HDG", "All / 14GA x 17.9375 HDG", "All / 14GA x 17.9375 HR RO", "All / 14GA x 7.7 HDG", "All / 14GA x 8.75 HDG", "All / 14GA x 9.9375 HR RO", "All / 16GA HDG Master", "All / 16GA PPGI Master", "All / 16GA x 11.9375 HR RO", "All / 16GA x 13.9375 HR RO", "All / 16GA x 13.9375 HR RO", "All / 16GA x 2.00 HDG (Palomas)", "All / 16GA x 5.9375 HR RO", "All / 16GA x 5.9375 HR RO", "All / 16GA x 8.9375 HDG", "All / 16GA x 8.9375 HR RO", "All / 16GA x 8.9375 HR RO (PRIME)", "All / 16GA x 9.9375 HR RO", "All / 18GA HDG Master", "All / 18GA HDG Slit Coils", "All / 18GA PPGI Master", "All / 18GA PPGL Master Coil", "All / 18GA RBW HDG Master", "All / 18GA x 4.00 HDG", "All / 18GA x 4.50 HDG", "All / 18GA x 5.25 HDG", "All / 18GA x 5.25 PPGI", "All / 18GA x 6.00 HDG", "All / 18GA x 8.525 HDG", "All / 20GA HDG Master", "All / 20GA x 48 ACR Master", "All / 20GA x 48 HDG Master", "All / 20GA x 48 PPGI", "All / 20GA x 48 PPGL", "All / 20GA x 48 RBW", "All / 20GA x 48 SDI Gray / White HDG", "All / 20GA x 6.00 HDG", "All / 20GA x 7.25 HDG", "All / 22GA HDG Master (50\" - 59.99\")", "All / 22GA PPGI (47\" - 48.99\")", "All / 22GA RBW (47\" - 48.99\")", "All / 22GA x 4 HDG", "All / 22GA x 46.5 RD BARE HDG Broken", "All / 22GA x 48 ACR Master", "All / 22GA x 48 HDG (SEC)", "All / 22GA x 48 HDG Master", "All / 22GA x 48 PPGI (SEC)", "All / 22GA x 48 PPGL (SEC)", "All / 22GA x 48 RBW", "All / 22GA x 48 RBW", "All / 22GA x 48 RD HDG Master Coil", "All / 22GA x 48 RD SDI Gray / White HDG", "All / 22GA x 6 HDG", "All / 22GA x 6.55 HDG", "All / 24GA ACR GVLM Master (44\" - 65\")", "All / 24GA GVLM Slit Coil", "All / 24GA PPGI (44\" - 65\")", "All / 24GA x 37.5 PPGI", "All / 24GA x 39.5 PPGI", "All / 24GA x 43 ACR GVLM (SEC)", "All / 24GA x 43 PPGL (SEC)", "All / 24GA x 44.5 PPGL (SEC)", "All / 24GA x 44.5 RBW", "All / 24GA x 47.312 PPGI (SEC)", "All / 24GA x 48 ACR GVLM (SEC)", "All / 24GA x 48 ACR GVLM (Sheets)", "All / 24GA x 48 GVLM (SEC)", "All / 24GA x 48 PPGI (SEC)", "All / 24GA x 48 PPGL (SEC)", "All / 24GA x 8.156 PPGI", "All / 26GA CR", "All / 26GA Drip Edge", "All / 26GA GVLM Slit Coil", "All / 26GA HDG Master", "All / 26GA HDG Slit Coil", "All / 26GA PPGL (49\"+)", "All / 26GA PPGL (49\"+)", "All / 26GA PPGL Slit Coil", "All / 26GA PPGL Slit Coil", "All / 26GA Painted CZ", "All / 26GA Painted CZ", "All / 26GA Painted CZ", "All / 26GA RBW", "All / 26GA RBW", "All / 26GA x 16 ACR GVLM", "All / 26GA x 16 GVLM", "All / 26GA x 41 PPGL (SEC)", "All / 26GA x 41-9/16 GVLM (SEC)", "All / 26GA x 41-9/16 PPGI (SEC)", "All / 26GA x 41-9/16 PPGL (SEC)", "All / 26GA x 41-9/16 Poly PPGL", "All / 26GA x 42 PPGL (SEC)", "All / 26GA x 43 ACR GVLM (SEC)", "All / 26GA x 43 GVLM (SEC)", "All / 26GA x 43 PPGI (SEC)", "All / 26GA x 43 PPGL (SEC)", "All / 26GA x 43 Poly PPGL", "All / 26GA x 44 GVLM (SEC)", "All / 26GA x 48 ACR GVLM (SEC)", "All / 26GA x 48 GVLM (SEC)", "All / 26GA x 48 PPGI (SEC)", "All / 26GA x 48 PPGL (SEC)", "All / 26GA x 48 RBW", "All / 26GA x 49.5 PPGL (SEC)", "All / 26GA x 5.875 PPGL", "All / 26GA x 6 PPGL (SEC)", "All / 26GA x 7.18 ACR HDG", "All / 26GA x 71.1 PPGI (SEC)", "All / 26GA x 9.00 GVLM", "All / 26GA x 9.24 GVLM", "All / 28GA PPGI (<39.99\")", "All / 28GA x 16 ACR GVLM", "All / 28GA x 41 PPGL (SEC)", "All / 28GA x 48 GVLM (SEC)", "All / 28GA x 48 RBW", "All / 28GA x 8.5 ACR GVLM", "All / 29GA PPGI (<39.99\")", "All / 29GA x 16 ACR HDG", "All / 29GA x 18 ACR GVLM", "All / 29GA x 2.5 ACR GVLM", "All / 29GA x 20 ACR GVLM", "All / 29GA x 3.25 GVLM", "All / 29GA x 3.9 GVLM", "All / 29GA x 3.90 ACR GVLM", "All / 29GA x 35.948 PPGI (SEC)", "All / 29GA x 35.948 PPGI (SEC) (suggested)", "All / 29GA x 37.1 PPGI (SEC)", "All / 29GA x 40 PPGI (SEC)", "All / 29GA x 41 ACR GVLM (SEC)", "All / 29GA x 41 ACR HDG (SEC)", "All / 29GA x 41 GVLM (SEC)", "All / 29GA x 41 HDG (SEC)", "All / 29GA x 41 PPGI (SEC)", "All / 29GA x 41 PPGL (SEC)", "All / 29GA x 41 Poly PPGL", "All / 29GA x 41 RBW", "All / 29GA x 41 ZAM", "All / 29GA x 41-9/16 PPGI (SEC)", "All / 29GA x 41-9/16 PPGL (SEC)", "All / 29GA x 42 PPGL (SEC)", "All / 29GA x 43 GVLM (SEC)", "All / 29GA x 43 PPGL (SEC)", "All / 29GA x 44 GVLM (SEC)", "All / 29GA x 44.5 HDG", "All / 29GA x 48 ACR (SEC)", "All / 29GA x 48 GVLM (SEC)", "All / 29GA x 48 PPGI (SEC)", "All / 29GA x 48 RBW", "All / 29GA x 5.25 ACR HDG", "All / 29GA x 9.00 GVLM", "All / 29GA x 9.56 ACR GVLM", "All / 3/16\" HR Plate", "All / 3/16\" x 60 HR Master Coil", "All / 3/8\" HR Plate", "All / 3/8\" x 72 HR Master", "All / 30GA x 40 GVLM (SEC)", "All / 30GA x 48 GVLM (SEC)", "All / 30GA x 48 PPGI (SEC)", "All / 30GA x 48 RBW", "All / 32GA ALUMINIO", "All / 32GA HDG Master", "All / 32GA HDG Master (<39.99\")", "All / 32GA PPGI Master", "All / 5/8\" x 60 HR Plate", "All / 9GA HDG Master (43.11\" - 46.99\")", "All / ALL", "All / BRT Pups", "All / CAL 17 RF Master (<39.99\")", "All / CAL 20 GALVANIZADO (<39.99\")", "All / CAL 20 PINTRO (49\"+)", "All / CAL 22 GALVANIZADO (<39.99\")", "All / CAL 22 RBW (47\" - 48.99\")", "All / CAL 22 RBW (49\"+)", "All / CAL 23 GALVANIZADO (<39.99\")", "All / CAL 23 RBW (<39.99\")", "All / CAL 23 RF MASTER (49\"+)", "All / CAL 24 PINTRO (47\" - 48.99\")", "All / CAL 24 PINTRO (<39.99\")", "All / CAL 24 RBW (<39.99\")", "All / CAL 24 ZINTRO (40\" - 43.10\")", "All / CAL 24Ga RBW (<39.99\")", "All / CAL 25 GALVANIZADO (<39.99\")", "All / CAL 25 PINTRO (47\" - 48.99\")", "All / CAL 25 PINTRO (49\"+)", "All / CAL 25 PINTRO 4\"", "All / CAL 25 PINTRO 6\"", "All / CAL 25 ZINTRO (47\" - 48.99\")", "All / CAL 26 PINTRO (47\" - 48.99\")", "All / CAL 26 PINTRO (49\"+)", "All / CAL 26 ZINTRO (43.11\" - 46.99\")", "All / CAL 26 ZINTRO (49\"+)", "All / CAL 27 RBW (47\" - 48.99\")", "All / CAL 28 PINTRO (40\" - 43.10\")", "All / CAL 28 RBW (47\" - 48.99\")", "All / CAL 28 ZINTRO (40\" - 43.10\")", "All / CAL 29 GALVANIZADO (47\" - 48.99\")", "All / CAL 29 GALVANIZADO (47\" - 48.99\")", "All / CAL 29 GALVANIZADO (<39.99\")", "All / CAL 29 PINTRO (<39.99\")", "All / CAL 29 RBW (47\" - 48.99\")", "All / CAL 30 GALVANIZADO (47\" - 48.99\")", "All / CAL 30 GALVANIZADO (<39.99\")", "All / CAL 30 ZINTRO (40\" - 43.10\")", "All / CAL 31 RF MASTER (40\" - 43.10\")", "All / CAL 32 ZINTRO (<39.99\")", "All / ETP Coils", "All / ETP Sheets", "All / LITHO", "All / SCRAP", "All / TFS CTD", "All / TRANS COIL", "All / Tin Plate RBW", "CAL 24Ga RBW (<39.99\")", "Goods", "REVIEW - not in list", "Services"];
-const GTABLE = [[32, 0.009, 0.0105], [31, 0.0106, 0.0119], [30, 0.012, 0.0138], [29, 0.0139, 0.0155], [28, 0.0156, 0.0166], [27, 0.0167, 0.0173], [26, 0.0175, 0.0198], [25, 0.0199, 0.0228], [24, 0.0229, 0.0245], [23, 0.0246, 0.0289], [22, 0.028, 0.032], [20, 0.0321, 0.0368], [19, 0.037, 0.042], [18, 0.0422, 0.049], [17, 0.0481, 0.0549], [16, 0.055, 0.064], [15, 0.0641, 0.0679], [14, 0.068, 0.078], [13, 0.079, 0.085], [12, 0.093, 0.105], [11, 0.11, 0.123], [10, 0.125, 0.147], [0.25, 0.235, 0.265], [0.1875, 0.175, 0.195], [0.375, 0.36, 0.385], [0.5, 0.485, 0.525], [0.625, 0.6, 0.65], [0.75, 0.725, 0.775], [1, 0.95, 1.1]];
-const TEMPLATE = ["Name","Mill Coil #","Skid #","Product category","internal reference","Can be purchase","Can be Sold","product type","invoicing policy","Unit of Measure","Tag#","Cost","Sales Price","Ga.","Thick.","Width","Grade","Ctg Wt.","Wt.","Len.","Surface","Comments","Type","Units","Shape"];
-let OUTROWS=[], OUTSTATUS=[], PENDING_WB=null;
-if(window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+// ===== Steelsource Odoo Upload Builder — core logic (pure functions) =====
+const COLUMNS = ['Name','Mill Coil #','Skid #','Product category','internal reference','Can be purchase','Can be Sold','product type','invoicing policy','Unit of Measure','Tag#','Cost','Sales Price','Ga.','Thick.','Width','Grade','Ctg Wt.','Wt.','Len.','Surface','Comments','Type','Units','Shape','Load'];
+const COL_WIDTHS = [14,14,8,34,22,9,9,8,9,10,8,8,9,6,9,9,8,10,9,9,22,40,8,7,8,8];
 
-function setMode(m){document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t.dataset.mode===m));
-  document.getElementById('filePane').classList.toggle('hide',m!=='file');document.getElementById('cardPane').classList.toggle('hide',m!=='card');}
+const DEFAULT_GAUGES = [
+  // [gauge, min thickness, max thickness]
+  [29, 0.0130, 0.0155],
+  [28, 0.0156, 0.0170],
+  [26, 0.0171, 0.0200],
+  [25, 0.0201, 0.0220],
+  [24, 0.0221, 0.0250],
+  [22, 0.0280, 0.0320],
+  [20, 0.0340, 0.0400],
+  [18, 0.0420, 0.0520],
+  [16, 0.0530, 0.0650],
+  [14, 0.0700, 0.0830],
+  [12, 0.0940, 0.1100],
+  [10, 0.1250, 0.1470],
+];
 
-const leaves = MASTER.map(x=>x.replace(/^All \/\s*/i,'').trim());
-const leafset = {}; leaves.forEach(l=>leafset[l.replace(/\s+/g,' ').toLowerCase()]=l);
-function pw(s){s=String(s).replace(/"/g,'').trim();let m=s.match(/^(\d+)-(\d+)\/(\d+)$/);if(m)return +m[1]+(+m[2]/+m[3]);let f=parseFloat(s);return isNaN(f)?null:f;}
-const PARSED=[]; leaves.forEach(l=>{let m=l.match(/^(\d+)GA x (\S+) (.+)$/);if(m){let w=pw(m[2]);if(w!=null)PARSED.push([+m[1],w,m[3].trim(),l]);}});
-const MRANGE=[]; leaves.forEach(l=>{let m=l.match(/^(\d+)GA (?:x )?HDG Master \((.+?)\)\s*$/i);if(m){let g=+m[1],rng=m[2],nums=(rng.match(/[\d.]+/g)||[]).map(Number),lo,hi;if(rng.includes('+')){lo=nums[0];hi=9999;}else if(rng.trim().startsWith('<')){lo=0;hi=nums[0];}else if(nums.length>=2){lo=nums[0];hi=nums[1];}else return;MRANGE.push([g,lo,hi,l]);}});
-function num(v){if(v==null||v==='')return null;let f=parseFloat(String(v).replace(/[^0-9.\-]/g,''));return isNaN(f)?null:f;}
-function gaugeFromThk(t){t=num(t);if(t==null)return null;for(const[g,mn,mx]of GTABLE){if(t>=mn&&t<=mx)return g;}return null;}
-function gfmt(g){return (g==Math.round(g))?String(Math.round(g)):String(g);}
-function wtok(w){w=num(w);if(w==null)return null;if(w>=39.5&&w<=40.3)return'40';if(w>=40.4&&w<=41.3)return'41';if(w>=41.35&&w<=41.9)return'41-9/16';if(w>=42.5&&w<=43.9)return'43';if(w>=44.0&&w<=45.2)return'44.5';if(w>=47.4&&w<=49.0)return'48';return String(Math.round(w*10000)/10000);}
-function stripcode(v){if(v==null||v==='')return null;return String(v).replace(/^\s*\d+[\s-]+/,'').trim();}
-function mapGrade(g){let s=String(g||'').toLowerCase();if(s.includes('low carbon')||s.includes('commercial')||s.includes('deep drawing'))return'GR50';if(s.includes('full hard'))return'GR80';return String(g||'').trim();}
-function bestCategory(thick,width,substrate,color,forcega){
-  let g=forcega||gaugeFromThk(thick); let Wa=num(width); let w=wtok(width);
-  if(!g||Wa==null)return['',null];
-  let S=String(substrate||'').toUpperCase(),COL=String(color||'').toUpperCase(),bare=(COL.trim()===''||COL.trim()==='BARE'||COL.includes('NO ACRYLIC')||COL.includes('WASH PATTERN'));
-  if(S.startsWith('SS')||S.includes('STAINLESS')||S.includes('ALUM'))return['',null];
-  let galvalume=S.startsWith('AZ')||S.startsWith('CTGL'),galv=S.startsWith('G')&&!galvalume;
-  let suf; if(bare&&galvalume)suf=['GVLM (SEC)','BARE GVLM (SEC)'];else if(bare&&galv)suf=['HDG','HDG Master','HDG (SEC)'];else if(galvalume)suf=['PPGL (SEC)','Poly PPGL'];else if(galv)suf=['PPGI (SEC)','HDG Painted'];else return['',null];
-  for(const s of suf){let k=(gfmt(g)+'GA x '+w+' '+s).replace(/\s+/g,' ').toLowerCase();if(leafset[k])return['All / '+leafset[k],'exact'];}
-  let best=null,bd=null; for(const[mg,mw,ms,ml]of PARSED){if(gfmt(mg)===gfmt(g)&&suf.includes(ms)){let d=Math.abs(mw-Wa);if(bd==null||d<bd){bd=d;best=ml;}}}
-  if(best&&bd<=0.5)return['All / '+best,'suggested'];
-  if(bare&&galv){for(const[mg,lo,hi,ml]of MRANGE){if(gfmt(mg)===gfmt(g)&&Wa>=lo&&Wa<=hi)return['All / '+ml,'exact'];}}
-  if(!bare&&galv){for(const k of[gfmt(g)+'ga ppgi master',gfmt(g)+'ga ppgi master coil']){if(leafset[k])return['All / '+leafset[k],'exact'];}}
-  if(!bare&&galvalume){for(const k of[gfmt(g)+'ga ppgl master',gfmt(g)+'ga ppgl master coil']){if(leafset[k])return['All / '+leafset[k],'exact'];}}
-  if(bare&&galv&&leafset[gfmt(g)+'ga hdg master'])return['All / '+leafset[gfmt(g)+'ga hdg master'],'exact'];
-  if(best)return['All / '+best,'suggested'];
-  return['',null];
+function num(v){
+  if (v === null || v === undefined) return null;
+  if (typeof v === 'number') return isFinite(v) ? v : null;
+  const s = String(v).replace(/[$,\s"]/g,'').replace(/[^\d.\-]/g,'');
+  if (!s || s === '.' || s === '-') return null;
+  const n = parseFloat(s); return isFinite(n) ? n : null;
 }
-function normCoil(s){let p=String(s).trim().split(/\s+/);if(p.length===4&&p.every(x=>/^\d+$/.test(x)))return p.map((x,i)=>x.padStart([2,2,8,2][i],'0')).join(' ');return String(s).trim();}
-function opts(){return{intref:v('intref'),tag:v('tag'),price:document.getElementById('price').value,markup:parseFloat(document.getElementById('markup').value)||0,forcega:parseInt(document.getElementById('forcega').value)||null,adfilter:document.getElementById('adfilter').value};}
-function v(id){return document.getElementById(id).value.trim();}
-function costOf(p,o){let b=null;if(o.price!=='')b=parseFloat(o.price)/100;else if(p!=null)b=num(p)/100;if(b==null)return null;return Math.round((b+(o.markup||0)/100)*10000)/10000;}
-function makeRow(r,o){let cat=bestCategory(r.thick,r.width,r.substrate,r.color,o.forcega);let catcell=cat[1]?cat[0]:'REVIEW - not in list';let g=o.forcega||gaugeFromThk(r.thick);
-  let name=r.name||r.coil,mill=r.mill||r.coil,intref=o.intref||r.intref||r.coil,tag=o.tag||r.tag||'';
-  return[[name,mill,'',catcell,intref,true,true,'Goods','order','lb',tag,costOf(r.price,o),0,g,num(r.thick),num(r.width),mapGrade(r.grade),r.substrate||'',num(r.weight),num(r.length)||'',stripcode(r.color)||'',r.comments||'','','',''],cat[1]||'review'];}
-function findCol(H,c){for(let i=0;i<H.length;i++){let h=String(H[i]||'').trim().toLowerCase();for(const x of c)if(h===x||h.includes(x))return i;}return -1;}
-function parseExcel(wb,o){let ws=wb.Sheets[wb.SheetNames[0]];let aoa=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});let hr=-1;
-  for(let i=0;i<Math.min(aoa.length,6);i++){let j=aoa[i].map(x=>String(x).toLowerCase()).join('|');if((j.includes('coil')||j.includes('coilnumber'))&&(j.includes('thick')||j.includes('gauge')||j.includes('width'))){hr=i;break;}}
-  if(hr<0)hr=0;let H=aoa[hr];
-  let I={coil:findCol(H,['coil no','coil #','coilnumber','coil']),thick:findCol(H,['thickness','thick','gauge']),width:findCol(H,['width','size']),grade:findCol(H,['grade']),price:findCol(H,['price','bid']),sub:findCol(H,['coating weight','substrate','ctg','coating']),color:findCol(H,['top finish','color']),weight:findCol(H,['weight','actual weight','net lbs']),length:findCol(H,['length','lineal feet','len']),defect:findCol(H,['defect code','damage','comments','reason']),ad:findCol(H,['a/d']),intref:findCol(H,['internal refence','internal reference']),mill:findCol(H,['mill coil #','mill coil'])};
-  let recs=[];for(let i=hr+1;i<aoa.length;i++){let row=aoa[i];let coil=I.coil>=0?String(row[I.coil]||'').trim():'';if(!coil||/total/i.test(coil))continue;
-    if(I.ad>=0&&o.adfilter==='Accepted'&&String(row[I.ad]).trim().toLowerCase()!=='accepted')continue;let thk=I.thick>=0?row[I.thick]:'';if(num(thk)==null)continue;
-    let hasMill=I.mill>=0&&row[I.mill];
-    recs.push({coil:normCoil(coil),name:hasMill?coil:normCoil(coil),mill:hasMill?String(row[I.mill]).trim():normCoil(coil),thick:thk,width:I.width>=0?row[I.width]:'',grade:I.grade>=0?row[I.grade]:'',price:I.price>=0?row[I.price]:null,substrate:I.sub>=0?row[I.sub]:'',color:I.color>=0?row[I.color]:'',weight:I.weight>=0?row[I.weight]:'',length:I.length>=0?row[I.length]:'',comments:I.defect>=0?String(row[I.defect]||''):'',intref:I.intref>=0?String(row[I.intref]||'').trim():'',tag:hasMill?normCoil(coil):''});}
-  return recs;}
-function parseCards(text){let blocks=text.split(/Order#?\s*\d+\s*was completed for:/i).filter(b=>b.trim().length>20);if(blocks.length===0)blocks=[text];let get=(b,re)=>{let m=b.match(re);return m?m[1].trim():'';};let recs=[];
-  for(const b of blocks){let coil=get(b,/Coil No\.?:?\s*([A-Z0-9\-]+)/i);if(!coil)continue;
-    recs.push({coil:coil,name:coil,mill:coil,thick:get(b,/Thickness[^:]*:?\s*([\d.]+)/i),width:get(b,/Width[^:]*:?\s*([\d.]+)/i),length:get(b,/Length[^:]*:?\s*([\d,]+)/i).replace(/,/g,''),weight:get(b,/Weight[^:]*:?\s*([\d,]+)/i).replace(/,/g,''),grade:get(b,/Current Property Condition:?\s*([^\n]+?)(?:Price|Acrylic|$)/i),price:(get(b,/Price\s*CWT:?\s*\$?([\d.]+)/i)||null),substrate:get(b,/Coating Weight:?\s*([A-Z0-9\-]+)/i),color:get(b,/Top Finish:?\s*(.+?)(?=\s+(?:Bottom|PO No|Ppd|Ship To|Total|$))/i),comments:get(b,/Comments:?\s*(.+?)(?=\s+(?:Thickness|PO No|Part Number|Ship To|$))/i),intref:get(b,/PO No\.?:?\s*([A-Z0-9]+)/i),tag:''});}
-  return recs;}
-function render(){let tbl=document.getElementById('preview');let head='<tr>'+TEMPLATE.map(h=>'<th>'+h+'</th>').join('')+'</tr>';
-  let body=OUTROWS.map((r,i)=>{let cls=OUTSTATUS[i]==='exact'?'ex':(OUTSTATUS[i]==='suggested'?'su':'rv');return '<tr>'+r.map((c,j)=>'<td'+(j===3?' class="'+cls+'"':'')+'>'+(c===true?'TRUE':c===false?'FALSE':(c==null?'':c))+'</td>').join('')+'</tr>';}).join('');
-  tbl.innerHTML=head+body;let ex=OUTSTATUS.filter(s=>s==='exact').length,su=OUTSTATUS.filter(s=>s==='suggested').length,rv=OUTSTATUS.filter(s=>s==='review').length;
-  document.getElementById('summary').innerHTML=OUTROWS.length+' coils &nbsp; <span class="pill ex">'+ex+' exact</span><span class="pill su">'+su+' closest</span><span class="pill rv">'+rv+' review</span>';
-  document.getElementById('resultCard').classList.remove('hide');}
-function process(recs){let o=opts();OUTROWS=[];OUTSTATUS=[];for(const r of recs){let[row,st]=makeRow(r,o);OUTROWS.push(row);OUTSTATUS.push(st);}if(!OUTROWS.length){alert('No coils found. Check the file/text.');return;}render();}
+function clean(v){ return v === null || v === undefined ? '' : String(v).replace(/\s+/g,' ').trim(); }
 
-// ---- file routing: excel direct; pdf/image -> text into review box ----
-function onFile(){let f=document.getElementById('file').files[0];if(!f)return;PENDING_WB=null;
-  let ext=(f.name.split('.').pop()||'').toLowerCase();
-  document.getElementById('ocrText').classList.add('hide');document.getElementById('ocrLbl').classList.add('hide');
-  if(ext==='xlsx'||ext==='xls'||ext==='csv'){let rd=new FileReader();rd.onload=e=>{PENDING_WB=XLSX.read(new Uint8Array(e.target.result),{type:'array'});prog('Excel loaded — click Convert.');};rd.readAsArrayBuffer(f);return;}
-  if(ext==='pdf'){prog('Reading PDF…');readPdf(f);return;}
-  prog('Running OCR on image… (first run downloads the engine, ~15s)');ocrImage(f);}
-function prog(t){document.getElementById('prog').textContent=t||'';}
-function showText(t){let ta=document.getElementById('ocrText');ta.value=t;ta.classList.remove('hide');document.getElementById('ocrLbl').classList.remove('hide');}
-async function readPdf(f){try{let buf=await f.arrayBuffer();let pdf=await pdfjsLib.getDocument({data:buf}).promise;let txt='';
-  for(let p=1;p<=pdf.numPages;p++){let page=await pdf.getPage(p);let c=await page.getTextContent();txt+=c.items.map(i=>i.str).join(' ')+'\n';}
-  if(txt.replace(/\s/g,'').length<40){prog('PDF has no text layer — running OCR…');let page=await pdf.getPage(1);let vp=page.getViewport({scale:2});let cv=document.createElement('canvas');cv.width=vp.width;cv.height=vp.height;await page.render({canvasContext:cv.getContext('2d'),viewport:vp}).promise;let r=await Tesseract.recognize(cv,'eng');txt=r.data.text;}
-  prog('PDF text extracted — review & Convert.');showText(txt);}catch(e){prog('PDF error: '+e.message);}}
-async function ocrImage(f){try{let r=await Tesseract.recognize(f,'eng',{logger:m=>{if(m.status==='recognizing text')prog('OCR '+Math.round(m.progress*100)+'%');}});prog('OCR done — review the text & Convert.');showText(r.data.text);}catch(e){prog('OCR error: '+e.message);}}
+function gaugeFromThickness(t, table){
+  t = num(t); if (!t) return null;
+  if (t > 1) return null;
+  for (const [g,lo,hi] of (table||DEFAULT_GAUGES)) if (t >= lo - 1e-9 && t <= hi + 1e-9) return g;
+  return null;
+}
 
-function run(){let mode=document.querySelector('.tab.active').dataset.mode;
-  if(mode==='card'){let t=v('cardText');if(!t){alert('Paste text first.');return;}process(parseCards(t));return;}
-  let ot=document.getElementById('ocrText');if(!ot.classList.contains('hide')&&ot.value.trim()){process(parseCards(ot.value));return;}
-  if(PENDING_WB){process(parseExcel(PENDING_WB,opts()));return;}
-  alert('Choose a file first (and let OCR finish for images/PDF).');}
+// Precoat coil "1  2  1516150  5" -> "01 02 01516150 05"
+function formatCoil(s){
+  s = clean(s);
+  const p = s.split(' ');
+  if (p.length === 4 && p.every(x => /^\d+$/.test(x)) && p[2].length >= 5 && p[2].length <= 8)
+    return `${p[0].padStart(2,'0')} ${p[1].padStart(2,'0')} ${p[2].padStart(8,'0')} ${p[3].padStart(2,'0')}`;
+  return s;
+}
 
-function downloadXlsx(){let navy={fill:{fgColor:{rgb:'1F4E78'}},font:{bold:true,color:{rgb:'FFFFFF'}},alignment:{wrapText:true,vertical:'center'}};let fills={exact:'FFF2CC',suggested:'DDEBF7',review:'FCE4D6'};
-  let aoa=[TEMPLATE].concat(OUTROWS);let ws=XLSX.utils.aoa_to_sheet(aoa);
-  for(let c=0;c<TEMPLATE.length;c++){let ref=XLSX.utils.encode_cell({r:0,c});if(ws[ref])ws[ref].s=navy;}
-  OUTROWS.forEach((row,i)=>{let rr=i+1;[0,1,4,10].forEach(c=>{let ref=XLSX.utils.encode_cell({r:rr,c});if(ws[ref]){ws[ref].t='s';ws[ref].z='@';}});let ref=XLSX.utils.encode_cell({r:rr,c:3});if(ws[ref])ws[ref].s={fill:{fgColor:{rgb:fills[OUTSTATUS[i]]||'FCE4D6'}}};});
-  ws['!cols']=TEMPLATE.map(h=>({wch:h.length<8?9:(h.length>14?16:12)}));ws['!freeze']={xSplit:0,ySplit:1};
-  let wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'Odoo Upload');
-  let ws2=XLSX.utils.aoa_to_sheet([['product category']].concat(MASTER.map(m=>[m])));ws2['!cols']=[{wch:40}];XLSX.utils.book_append_sheet(wb,ws2,'Product Categories');
-  let ref=(v('intref')||'coils').replace(/[\\/?*:\[\]]/g,'-');XLSX.writeFile(wb,'Odoo Upload - '+ref+'.xlsx');}
+// ---------- material type ----------
+function isAlum(text){ return /\b(AZ\d*|AZM\d*|ZLAM\d*|CTGL|GALVALUME|GVLM|ZINCALUME|PPGL|AL-?ZN|GL)\b/i.test(text||''); }
+function isGalv(text){ return /\b(G\d{2,3}|GALV\w*|HDG|GI|PPGI|GZC|ZINC|Z\d{2,3})\b/i.test(text||''); }
+function isPainted(row){
+  const s = clean(row.surface).toUpperCase();
+  if (s && !/^(BARE|NULL|N\/A|NONE|-|PRETREAT|CHEM TREAT|OIL(ED)?|DRY)$/.test(s)) return true;
+  return /PREPAINT|PRE-PAINT|PAINTED|PPG[IL]|\bCOAT\b/i.test(row._typeHint||'');
+}
+function kindOf(row){
+  const hint = [row.ctg,row._typeHint,row.grade].join(' ');
+  const alum = isAlum(hint), galv = isGalv(hint);
+  if (!alum && !galv) return null;
+  const painted = isPainted(row);
+  if (alum) return painted ? 'PPGL' : 'GVLM';
+  return painted ? 'PPGI' : 'HDG';
+}
+
+// ---------- categories ----------
+function widthToken(w){
+  // "41-9/16", "41 9/16", "48", "5.25"
+  const t = String(w).trim();
+  let m = t.match(/^(\d+)[- ](\d+)\/(\d+)$/); if (m) return +m[1] + (+m[2])/(+m[3]);
+  const n = parseFloat(t); return isFinite(n) ? n : null;
+}
+function indexCategories(list){
+  const exact = [], ranges = [];
+  for (const c of list){
+    let m = c.match(/^All \/ (\d+)GA x ([\d.\-\/ ]+?) (ACR )?(GVLM|PPGL|PPGI|HDG)( \(SEC\))?(?: \((?:Palomas|suggested)\))?\s*$/i);
+    if (m && !m[3]){ const w = widthToken(m[2]); if (w) exact.push({g:+m[1], w, kind:m[4].toUpperCase(), sec:!!m[5], name:c}); continue; }
+    m = c.match(/^All \/ (\d+)GA (GVLM|PPGL|PPGI|HDG|Painted) \((?:(\d+(?:\.\d+)?)" - ([\d.]+)"|<([\d.]+)"|(\d+)"\+)\)\s*$/i);
+    if (m){
+      const lo = m[3] ? +m[3] : (m[5] ? 0 : +m[6]);
+      const hi = m[4] ? +m[4] : (m[5] ? +m[5] : 999);
+      ranges.push({g:+m[1], kind:m[2].toUpperCase(), lo, hi, name:c});
+    }
+  }
+  return {exact, ranges, all:new Set(list)};
+}
+function pickCategory(row, idx, opts){
+  const g = num(row.ga), w = num(row.width), kind = kindOf(row);
+  if (!g || !w || !kind) return null;
+  const tol = (opts && opts.tol) || 1.25;
+  const slit = w < 20;
+  let best = null;
+  for (const c of idx.exact){
+    if (c.g !== g || c.kind !== kind) continue;
+    const d = Math.abs(c.w - w);
+    const lim = slit ? 0.06 : tol;
+    if (d > lim) continue;
+    // prefer (SEC) for wide coils, then closest
+    const score = d + (slit ? 0 : (c.sec ? 0 : 0.01));
+    if (!best || score < best.score) best = {score, name:c.name};
+  }
+  if (best) return best.name;
+  for (const r of idx.ranges){
+    if (r.g !== g) continue;
+    const ok = r.kind === kind || (r.kind === 'PAINTED' && (kind === 'PPGI' || kind === 'PPGL'));
+    if (ok && Math.round(w*100)/100 >= r.lo && Math.round(w) <= r.hi) return r.name;
+  }
+  return null;
+}
+
+// ---------- header mapping for spreadsheets ----------
+const HEADER_MAP = [
+  ['coil',   [/^coil ?(number|no\.?|#)?$/, /^coilnumber$/, /^lot ?(number|no\.?|#)?$/, /^tag ?(number|no\.?)$/, /^name$/, /^product$/, /^precoat coil ?#?$/]],
+  ['mill',   [/^mill ?coil ?(#|no\.?|number)?$/, /^vendor coil ?#?$/]],
+  ['parent', [/^parent ?(lot|coil) ?#?$/]],
+  ['skid',   [/^skid ?#?$/]],
+  ['ga',     [/^ga\.?$/]],
+  ['thick',  [/^thick(ness)?\.?( ?\(in(ches)?\))?$/, /^gauge$/, /^gage$/]],
+  ['tag',    [/^tag ?#$/]],
+  ['shape',  [/^shape$/]],
+  ['quality',[/^quality$/]],
+  ['width',  [/^width( ?\(in(ches)?\))?$/]],
+  ['weight', [/^(tot(al)? ?)?weight( ?\(lb|pounds\))?$/, /^wt\.?( ?\(lb\))?$/, /^actual weight$/, /^net ?weight$/, /^lot qty$/, /^lbs?$/]],
+  ['length', [/^len(gth)?\.?( ?\(ft|feet\))?$/, /^ln ?ft$/, /^lineal ?footage$/, /^length \(in feet\)$/]],
+  ['grade',  [/^grade$/]],
+  ['ctg',    [/^substrate$/, /^metal ?type$/, /^ctg ?wt\.?$/, /^coating( weight)?$/, /^commodity$/]],
+  ['group',  [/^group$/, /^type$/]],
+  ['color',  [/^colou?r$/, /^surface( description)?$/, /^top ?finish$/]],
+  ['topcoat',[/^topcoat( item)?$/, /^paint ?code$/]],
+  ['defect', [/^damage ?descriptio?n?$/, /^condition ?code$/, /^reject ?reason$/, /^defect$/, /^comments?$/]],
+  ['location',[/^loc?ation$/, /^loaction$/, /^loacation$/, /^stored at( name)?$/, /^plant$/]],
+  ['cwt',    [/^bid$/, /^price ?\/? ?cwt$/, /^cwt$/, /^price cwt$/, /^\$\/cwt$/]],
+  ['cost',   [/^cost( per lb)?$/, /^unit ?price$/, /^\$\/lb$/, /^price$/]],
+  ['heat',   [/^heat( ?(number|no\.?|#))?$/]],
+  ['pieces', [/^pieces$/, /^pcs$/, /^units$/, /^#units$/]],
+  ['status', [/^a\/d$/, /^status$/, /^accepted$/]],
+  ['category',[/^product ?category$/]],
+  ['iref',   [/^internal ?reference$/]],
+  ['load',   [/^load$/]],
+];
+function mapHeader(h){
+  const s = clean(h).toLowerCase().replace(/\s+/g,' ');
+  if (!s) return null;
+  for (const [key, pats] of HEADER_MAP) if (pats.some(p => p.test(s))) return key;
+  return null;
+}
+
+// rows: array of arrays (raw sheet). returns {rows:[...], note}
+function parseSheetRows(aoa, opts){
+  opts = opts || {};
+  const out = []; let load = 0; let map = null; let isTemplate = false;
+  for (let i = 0; i < aoa.length; i++){
+    const r = aoa[i] || [];
+    const keys = r.map(mapHeader);
+    const hits = keys.filter(Boolean).length;
+    if (hits >= 3 && keys.includes('coil') || (hits >= 4)){
+      map = keys; load++;
+      isTemplate = keys.includes('category') && keys.includes('iref');
+      continue;
+    }
+    if (!map) continue;
+    const get = k => { const j = map.indexOf(k); return j >= 0 ? r[j] : null; };
+    const coil = clean(get('coil'));
+    if (!coil || /^total/i.test(coil) || /^-+$/.test(coil)) continue;
+    if (r.some(v => /^\s*total\s*$/i.test(String(v||''))) && !num(get('weight'))) continue;
+    const status = clean(get('status'));
+    if (opts.onlyAccepted && status && !/accept/i.test(status)) continue;
+    let thick = num(get('thick')), ga = num(get('ga'));
+    if (thick && thick >= 1) { if (!ga) ga = thick; thick = null; }
+    const cwt = num(get('cwt')); let cost = num(get('cost'));
+    if (cost && cost > 5) cost = cost / 100;
+    const row = {
+      name: formatCoil(coil), mill: clean(get('mill')), parent: clean(get('parent')), skid: clean(get('skid')),
+      ga, thick, width: num(get('width')), grade: clean(get('grade')), ctg: clean(get('ctg')),
+      weight: num(get('weight')), length: num(get('length')),
+      surface: clean(get('color')), topcoat: clean(get('topcoat')), defect: clean(get('defect')),
+      location: clean(get('location')), heat: clean(get('heat')), units: num(get('pieces')),
+      cost: cost || (cwt ? cwt/100 : null), category: clean(get('category')),
+      load: clean(get('load')) || `Load ${load}`, tag: clean(get('tag')), shape: clean(get('shape')), type: isTemplate ? clean(get('group')) : '',
+      commentsManual: isTemplate ? clean(get('defect')) : '', iref: clean(get('iref')),
+      _typeHint: [clean(get('group')), clean(get('ctg'))].join(' '), _src: isTemplate ? 'template' : 'sheet',
+    };
+    if (row.surface && /^null$/i.test(row.surface)) row.surface = '';
+    out.push(row);
+  }
+  // single section → no Load
+  const loads = new Set(out.map(r => r.load).filter(Boolean));
+  if (loads.size <= 1 && !opts.forceLoads) out.forEach(r => { if (/^Load \d+$/.test(r.load) && !isTemplate) r.load = ''; });
+  if (isTemplate) out.forEach(r => { if (/^Load \d+$/.test(r.load) && loads.size <= 1) r.load = ''; });
+  return {rows: out, isTemplate};
+}
+
+// ---------- PDF text helpers ----------
+// items: [{str,x,y}] per page (y top-down). Build lines.
+function itemsToLines(items){
+  const sorted = items.filter(i => i.str.trim()).slice().sort((a,b) => a.y - b.y || a.x - b.x);
+  const lines = [];
+  for (const it of sorted){
+    const L = lines.length ? lines[lines.length-1] : null;
+    if (L && Math.abs(L.y - it.y) <= 3) L.items.push(it); else lines.push({y:it.y, items:[it]});
+  }
+  return lines.map(L => { L.items.sort((a,b)=>a.x-b.x); return L.items.map(i=>i.str.trim()).join('  '); });
+}
+
+// ---------- Precoat invoice ----------
+function parsePrecoatPage(items, text){
+  const rows = [];
+  const find = re => items.find(i => re.test(i.str.trim()));
+  const hdr = find(/^HEAT NO/i); if (!hdr) return rows;
+  const hy = hdr.y;
+  const near = re => items.find(i => re.test(i.str.trim()) && Math.abs(i.y - hy) < 6);
+  const colX = {
+    heat: hdr.x, mill: (near(/^MILL COIL/i)||{x:hdr.x+70}).x, precoat: (near(/^PRECOAT$/i)||{x:hdr.x+165}).x,
+    cond: (near(/^COIL$/i)||{x:hdr.x+260}).x, gw: (near(/^GAUGE$/i)||{x:hdr.x+315}).x,
+  };
+  const subst = items.filter(i => /^GAUGE$/i.test(i.str.trim()) && Math.abs(i.y-hy)<6).sort((a,b)=>a.x-b.x)[1];
+  colX.sub = subst ? subst.x : colX.gw + 70;
+  const lin = near(/^LINEAL$/i); colX.lin = lin ? lin.x : colX.sub + 70;
+  const tot = find(/^TOTALS$/i); const bottom = tot ? tot.y - 6 : hy + 400;
+  const body = items.filter(i => i.y > hy + 8 && i.y < bottom && i.str.trim());
+  const coils = body.filter(i => /^\d{7,8}-\d{2}$/.test(i.str.trim())).sort((a,b)=>a.y-b.y);
+  const invM = text.match(/\b(\d{2})-(\d{8})\b/); const plant = invM ? invM[1] : '';
+  const cityM = text.match(/\n?\s*([A-Z][A-Za-z .]+),\s+([A-Z]{2})\s+\d{5}/);
+  const city = cityM ? `${cityM[1].trim()} ${cityM[2]}` : '';
+  const price = num((text.match(/INVOICED AT\s+([\d.,]+)/i)||[])[1]);
+  const colH = items.find(i => /^COLOR$/i.test(i.str.trim()));
+  const colV = colH ? items.find(i => i !== colH && i.y > colH.y + 4 && i.y < colH.y + 22 && Math.abs(i.x - colH.x) < 60) : null;
+  const colorM = colV ? [null, colV.str.trim()] : null;
+  coils.forEach((c, k) => {
+    const y0 = c.y - 6, y1 = k+1 < coils.length ? coils[k+1].y - 6 : bottom;
+    const band = body.filter(i => i.y >= y0 && i.y < y1);
+    const inCol = (lo, hi) => band.filter(i => i.x >= lo && i.x < hi);
+    const left = inCol(0, colX.mill - 12).sort((a,b)=>a.y-b.y);
+    const mill = inCol(colX.mill - 12, colX.precoat - 8).filter(i => i !== c).sort((a,b)=>a.y-b.y);
+    const thick = band.find(i => /^\.\d{3,4}$/.test(i.str.trim()));
+    const width = band.find(i => /^\d{1,2}\.\d{3,4}$/.test(i.str.trim()));
+    const subItems = inCol(colX.sub - 15, colX.lin - 15).sort((a,b)=>a.y-b.y);
+    const ctgI = subItems.find(i => /^(G\d{2,3}|AZ\d{2,3}|CTGL|ZLAM\d*|GL|GALV)$/i.test(i.str.trim()));
+    const gradeI = subItems.find(i => i !== ctgI);
+    const nums = band.filter(i => i.x >= colX.lin - 15 && Math.abs(i.y - c.y) <= 5 && /^[\d,]+(\.\d+)?$/.test(i.str.trim())).sort((a,b)=>a.x-b.x);
+    const cond = inCol(colX.cond - 12, colX.gw - 20).map(i=>i.str.trim()).filter(s=>!/^COAT$/i.test(s)).join(' ');
+    const [s8, sfx] = c.str.trim().split('-');
+    const name = plant ? `01 ${plant} ${s8.padStart(8,'0')} ${sfx}` : c.str.trim();
+    const weight = num(nums[1] && nums[1].str), amount = num(nums[2] && nums[2].str);
+    rows.push({
+      name, mill: mill.map(i=>i.str.trim()).join(' '), heat: left.map(i=>i.str.trim()).join(' '),
+      thick: num(thick && thick.str), width: num(width && width.str),
+      grade: gradeI ? gradeI.str.trim() : '', ctg: ctgI ? ctgI.str.trim() : '',
+      length: num(nums[0] && nums[0].str), weight, amount,
+      cost: price ? price/100 : (amount && weight ? amount/weight : null),
+      surface: colorM && !/OTHER/i.test(colorM[1]) ? colorM[1].trim() : 'PAINTED - OTHER',
+      defect: cond ? `Cond ${cond}` : '', location: city ? `Precoat ${city}` : 'Precoat',
+      ref: (text.match(/\b\d{2}-\d{8}\b/)||[''])[0] ? `Inv ${(text.match(/\b\d{2}-\d{8}\b/)||[''])[0]}` : '',
+      _typeHint: 'PREPAINTED COAT ' + (ctgI ? ctgI.str : ''), _src: 'precoat',
+    });
+  });
+  return rows;
+}
+
+// ---------- SDI field reject ----------
+function parseFieldReject(text){
+  const rows = [];
+  const re = /\b(\d{2}[A-Z]\d{6}[A-Z]{0,2})\b\s+coil\s+(.+?)\s+(Prime|Secondary)\s+(.+?)\s+([\d,]{3,})\s+([\d.]+)\s+(0?\.\d+)\s+(?:[\d,]+\s+)?\$?([\d.]+)/gis;
+  let m;
+  const ctg = (text.match(/Coating Weight\s+([A-Z]{1,3}\d{2,3}|CTGL)/i)||[])[1] || '';
+  const grade = (text.match(/GRADE\s+(\d{2,3})/i)||[])[1];
+  const top = (text.match(/Finish\s+(\S+)\s*-\s*([A-Z][A-Z \/]+?)(?:\s{2,}|\s+Finish|\n)/)||[]);
+  const bot = (text.match(/Finish\s+\S+\s*-\s*[A-Z][A-Z \/]+?\s+Finish\s+(\S+)\s*-\s*([A-Za-z ]+?)(?:\(|\n|\s{2,})/)||[]);
+  const claim = (text.match(/Claim No:?\s*(\d+)|\n(\d{4})\n\d{1,2}\/\d{1,2}\/\d{4}/)||[]);
+  const loc = (text.match(/Material Location[\s\S]*?\n.*?([A-Z][a-z]+, [A-Z]{2})/)||[])[1] || '';
+  while ((m = re.exec(text))){
+    rows.push({
+      name: m[1], mill: m[1], defect: `Field reject - ${clean(m[2])}`, _typeHint: clean(m[4]) + ' ' + ctg,
+      weight: num(m[5]), width: num(m[6]), thick: num(m[7]), cost: num(m[8])/100,
+      ctg, grade: grade ? `SS GR${grade}` : '',
+      surface: top[2] ? `${clean(top[2])} (${top[1]})${bot[2] ? ' / ' + clean(bot[2]) + ' (' + bot[1] + ')' : ''}` : '',
+      ref: claim[1]||claim[2] ? `SDI Claim ${claim[1]||claim[2]}` : '', location: loc, _src: 'fieldreject',
+    });
+  }
+  return rows;
+}
+
+// ---------- lot tables (slitter work orders / lot lists) ----------
+function parseLotTable(text){
+  const rows = [];
+  const lines = text.split(/\n/);
+  let width = null, gauge = null, type = '';
+  const pxg = (text.match(/REF PO:\s*(PXG\/\d+)/i)||text.match(/(PXG\/\d+)/i)||[])[1] || '';
+  const wo = (text.match(/WORKORDER#:\s*(\d+)/i)||[])[1];
+  const heats = {}; // vendor coil -> heat
+  const reH = /^\s*\d{2,4}\s+([\d.]+)\s+(\d{5,})\s+(\S+)\s+([\d,.]+)\s+(\S+)\s*$/;
+  for (const L of lines){ const m = L.match(reH); if (m) heats[m[3]] = {heat:m[5], lot:m[2], width:+m[1]}; }
+  for (const L of lines){
+    const c = L.match(/X\s+([\d.]+)\s*IN\b/i); if (c) width = +c[1];
+    const g = L.match(/(\d{1,2})\s*ga\b/i); if (g) gauge = +g[1];
+    if (/galv|gzc/i.test(L)) type = 'GALV';
+    if (/galvalume|gvlm|\bAZ/i.test(L)) type = 'GALVALUME';
+    const m = L.match(/^\s*(\d{5,})\s+(\d+)\s+([\d,]+\.\d+)\s+([\d,]+)\s+(\S+)\s+(\S+)\s+(\d+)\s*$/);
+    if (m){
+      const h = heats[m[5]] || {};
+      rows.push({
+        name: m[1], units: +m[2], weight: num(m[4]), mill: m[5], parent: m[6], length: +m[7],
+        width, ga: gauge, surface: /BARE/i.test(text) || type ? 'BARE' : '', _typeHint: type || 'GALV',
+        heat: h.heat || '', defect: `Slit from ${m[5]} (lot ${m[6]})`, ref: wo ? `WO ${wo}` : '', pxg,
+        cost: null, _src: 'lots', _pxg: true,
+      });
+    }
+  }
+  return rows;
+}
+
+// ---------- key/value pages (SDI web checkout etc.) ----------
+function parseKeyValue(text){
+  const g = re => { const m = text.match(re); return m ? clean(m[1]) : ''; };
+  const coil = g(/Coil No\.?:?\s*([A-Z0-9\-]{5,})/i); if (!coil) return [];
+  return [{
+    name: coil, mill: coil,
+    thick: num(g(/Thickness[^:]*:\s*([\d.]+)/i)), width: num(g(/Width[^:]*:\s*([\d.]+)/i)),
+    length: num(g(/Length[^:]*:\s*([\d,]+)/i)), weight: num(g(/Weight[^:]*:\s*([\d,]+)/i)),
+    cost: (num(g(/Price\s*CWT:?\s*\$?([\d.]+)/i))||0)/100 || null,
+    ctg: g(/Coating Weight:?\s*([A-Z]{1,4}\d{0,3})/i),
+    grade: /Full Hard:?\s*Y/i.test(text) ? 'Full Hard' : g(/Grade:?\s*(\S+)/i),
+    surface: [g(/Top Finish:?\s*([A-Z][A-Z \/]+?)(?:\s{2,}|\n|Bottom|$)/i), g(/Bottom Finish:?\s*([A-Z][A-Z \/]+?)(?:\s{2,}|\n|$)/i)].filter(Boolean).join(' / '),
+    defect: g(/Comments:?\s*(.+?)(?:\s{2,}|PO No|\n)/i), location: g(/Ship From:?\s*([A-Za-z ,]+?)(?:\s{2,}|Coil|\n)/i),
+    ref: g(/Order:?\s*(\d+)/i) ? `Order ${g(/Order:?\s*(\d+)/i)}` : '',
+    _typeHint: /Top Finish|Bottom Finish|Primer/i.test(text) ? 'PREPAINTED ' + g(/Coating Weight:?\s*(\S+)/i) : g(/Coating Weight:?\s*(\S+)/i),
+    _src: 'kv',
+  }];
+}
+
+function parseAnyText(text, pages){
+  // pages: [{items, text}] when from PDF
+  if (/PRECOAT METALS/i.test(text) && /INVOICE/i.test(text) && pages && pages.some(p=>p.items)){
+    const r = []; for (const p of pages) r.push(...parsePrecoatPage(p.items, p.text)); if (r.length) return {rows:r, kind:'Precoat invoice'};
+  }
+  if (/Field Reject Notification/i.test(text)){ const r = parseFieldReject(text.replace(/\n/g,' ')); if (r.length) return {rows:r, kind:'SDI field reject'}; }
+  if (/Lot Number\s+Pieces/i.test(text)){ const r = parseLotTable(text); if (r.length) return {rows:r, kind:'Lot / slitter list'}; }
+  if (/Coil No\.?:/i.test(text)){ const r = parseKeyValue(text); if (r.length) return {rows:r, kind:'Coil detail page'}; }
+  if (/PRECOAT/i.test(text)){ const r = parsePrecoatText(text); if (r.length) return {rows:r, kind:'Precoat invoice (text)'}; }
+  return {rows:[], kind:'Not recognized'};
+}
+
+// OCR / plain-text fallback for Precoat invoices
+function parsePrecoatText(text){
+  const rows = []; const lines = text.split(/\n/);
+  const inv = (text.match(/\b(\d{2})-(\d{8})\b/)||[]); const plant = inv[1]||'';
+  const price = num((text.match(/INVOICED AT\s+([\d.,]+)/i)||[])[1]);
+  lines.forEach((L,i) => {
+    const m = L.match(/(\d{7,8})-(\d{2})/); if (!m) return;
+    const nxt = (lines[i+1]||'');
+    const t = L.match(/(?:^|\s)(\.\d{3,4})\b/); const w = (L+' '+nxt).match(/\b(\d{2}\.\d{3,4})\b/);
+    const ctg = (L+' '+nxt).match(/\b(G\d{2,3}|AZ\d{2}|CTGL)\b/);
+    const ns = (L.match(/\b\d{1,3}(?:,\d{3})*(?:\.\d{2})?\b/g)||[]).filter(x=>!x.startsWith('.'));
+    const amount = ns.length ? num(ns[ns.length-1]) : null, weight = ns.length > 1 ? num(ns[ns.length-2]) : null, length = ns.length > 2 ? num(ns[ns.length-3]) : null;
+    rows.push({ name: plant ? `01 ${plant} ${m[1].padStart(8,'0')} ${m[2]}` : `${m[1]}-${m[2]}`,
+      thick: num(t&&t[1]), width: num(w&&w[1]), ctg: ctg?ctg[1]:'', weight, length, amount,
+      cost: price ? price/100 : null, surface:'PAINTED - OTHER', _typeHint:'PREPAINTED '+(ctg?ctg[1]:''), _src:'precoat-text', location:'Precoat' });
+  });
+  return rows;
+}
+
+// ---------- finishing: compute Odoo row + flags ----------
+function finalizeRow(r, ctx){
+  const flags = new Set();
+  const o = {};
+  o['Name'] = r.name || ''; if (!o['Name']) flags.add('Name');
+  o['Mill Coil #'] = r.mill || r.name || '';
+  o['Skid #'] = r.skid || '';
+  let ga = num(r.ga);
+  if (!ga && r.thick) ga = gaugeFromThickness(r.thick, ctx.gauges);
+  if (!ga) flags.add('Ga.');
+  r.ga = ga;
+  let cat = r.category && ctx.catIndex.all.has(r.category) ? r.category : (r.categoryManual || pickCategory(r, ctx.catIndex));
+  if (r.categoryManual && !ctx.catIndex.all.has(r.categoryManual)) flags.add('Product category');
+  if (!cat) flags.add('Product category');
+  o['Product category'] = cat || (r.categoryManual || '');
+  o['internal reference'] = clean(ctx.iref || r.iref || r.pxg || '');
+  const isPxg = r._pxg || ctx.pxg || /PXG/i.test(o['internal reference']);
+  if (!o['internal reference']) flags.add('internal reference');
+  o['Can be purchase'] = true; o['Can be Sold'] = true; o['product type'] = 'Goods';
+  o['invoicing policy'] = 'order'; o['Unit of Measure'] = 'lb'; o['Tag#'] = r.tag || '';
+  const cost = ctx.costCwt ? ctx.costCwt/100 : num(r.cost);
+  o['Cost'] = isPxg && !ctx.costCwt && !num(r.cost) ? null : (cost ? Math.round(cost*10000)/10000 : null);
+  if (o['Cost'] === null && !isPxg) flags.add('Cost');
+  o['Sales Price'] = 0;
+  o['Ga.'] = ga || null;
+  o['Thick.'] = num(r.thick);
+  o['Width'] = num(r.width); if (!o['Width']) flags.add('Width');
+  o['Grade'] = r.grade || '';
+  o['Ctg Wt.'] = r.ctg || '';
+  o['Wt.'] = num(r.weight); if (!o['Wt.']) flags.add('Wt.');
+  o['Len.'] = num(r.length);
+  let surf = r.surface || '';
+  if (r.topcoat && surf && !surf.includes(r.topcoat)) surf += ` (${r.topcoat})`;
+  if (!surf) surf = kindOf(r) && /GVLM|HDG/.test(kindOf(r)) ? 'BARE' : '';
+  o['Surface'] = surf;
+  const loc = r.location || ctx.location || '';
+  o['Comments'] = r.commentsManual || [kindOf(r), r.defect, r.heat ? `Heat ${r.heat}` : '', loc, r.ref].filter(Boolean).join(' | ');
+  o['Type'] = r.type || ''; o['Units'] = num(r.units) || null; o['Shape'] = r.shape || '';
+  o['Load'] = r.load || '';
+  if (o['Cost'] && o['Wt.'] && r.amount && Math.abs(o['Cost']*o['Wt.'] - r.amount) > 0.05) flags.add('Cost');
+  return {o, flags};
+}
+
+if (typeof module !== 'undefined') module.exports = { COLUMNS, DEFAULT_GAUGES, num, gaugeFromThickness, formatCoil, indexCategories, pickCategory, kindOf, parseSheetRows, itemsToLines, parsePrecoatPage, parseFieldReject, parseLotTable, parseKeyValue, parseAnyText, parsePrecoatText, finalizeRow };
+
 </script>
-</body></html>
+<script>
+const BUILTIN_CATS = ["All", "All / 1/2\" HR Master Coil", "All / 1/2\" HR Plate", "All / 1/4\" HR Plate", "All / 1/4\" x 60 HR Master Coil", "All / 1/4\" x 60\" HR Plate", "All / 10GA HDG Master", "All / 10GA HDG Plate (120\")", "All / 10GA HR Master (43\" - 54.99\")", "All / 10GA HR Master (55\" - 64.99\")", "All / 10GA HR Master (65\"+)", "All / 10GA HR Plate (120\")", "All / 10GA HR Plate (240\")", "All / 10GA HR Plate (241\")", "All / 10GA x 60 HR Master", "All / 11GA HR Plate", "All / 11GA x HR Master", "All / 12GA HDG Master", "All / 12GA HDG Slit Coil", "All / 12GA HR DK GRY OX Slit coils", "All / 12GA HR Master", "All / 12GA HR RO Master", "All / 12GA HR RO Slit coils", "All / 12GA HR Slit coils", "All / 12GA x 13.9375 HDG (SEC)", "All / 12GA x 13.9375 HR RO", "All / 12GA x 15.9375 HDG (SEC)", "All / 12GA x 16.9375 HDG (SEC)", "All / 12GA x HR Master (30\" - 49.99\")", "All / 12GA x HR Master (50\" - 59.99\")", "All / 13GA HDG Master", "All / 14GA HDG Master", "All / 14GA HR DK GRY OX Slit coils", "All / 14GA HR RO Master", "All / 14GA HR RO Slit Coils", "All / 14GA x 10.9375 HR RO", "All / 14GA x 15.9375 HDG", "All / 14GA x 17.9375 HDG", "All / 14GA x 17.9375 HR RO", "All / 14GA x 7.7 HDG", "All / 14GA x 8.75 HDG", "All / 14GA x 9.9375 HR RO", "All / 16GA HDG Master", "All / 16GA HDG Slit Coils", "All / 16GA HR RO Coil", "All / 16GA HR RO Master", "All / 16GA PPGI Master", "All / 16GA x 11.5\" HR RO Coil", "All / 16GA x 11.9375 HR RO", "All / 16GA x 13.9375 HR RO", "All / 16GA x 2.00 HDG (Palomas)", "All / 16GA x 5.9375 HR RO", "All / 16GA x 6.9375 HR RO", "All / 16GA x 8.9375 HDG", "All / 16GA x 8.9375 HR RO", "All / 16GA x 8.9375 HR RO (PRIME)", "All / 16GA x 9.9375 HR RO", "All / 18GA HDG Master", "All / 18GA HDG Slit Coils", "All / 18GA PPGI Master", "All / 18GA PPGL Master Coil", "All / 18GA RBW HDG Master", "All / 18GA x 2.00 HDG (Palomas)", "All / 18GA x 2.00 PPGI (Palomas)", "All / 18GA x 4.00 HDG", "All / 18GA x 4.50 HDG", "All / 18GA x 5.25 HDG", "All / 18GA x 5.25 PPGI", "All / 18GA x 6.00 HDG", "All / 18GA x 8.525 HDG", "All / 20GA ACR Slit Coil", "All / 20GA HDG Master", "All / 20GA HDG Slit Coils", "All / 20GA x 48 ACR Master", "All / 20GA x 48 HDG Master", "All / 20GA x 48 PPGI", "All / 20GA x 48 PPGL", "All / 20GA x 48 RBW", "All / 20GA x 48 SDI Gray / White HDG", "All / 20GA x 6.00 HDG", "All / 20GA x 7.25 HDG", "All / 22GA HDG Master (50\" - 59.99\")", "All / 22GA PPGI (47\" - 48.99\")", "All / 22GA Painted (44\" - 47.99\")", "All / 22GA RBW (47\" - 48.99\")", "All / 22GA x 36 PPGL (SEC)", "All / 22GA x 4 HDG", "All / 22GA x 42 GVLM (SEC)", "All / 22GA x 42 PPGL (SEC)", "All / 22GA x 43 GVLM (SEC)", "All / 22GA x 44 PPGL (SEC)", "All / 22GA x 45 PPGL (SEC)", "All / 22GA x 46.5 RD BARE HDG Broken", "All / 22GA x 47 GVLM (SEC)", "All / 22GA x 47 PPGL (SEC)", "All / 22GA x 48 ACR Master", "All / 22GA x 48 HDG (SEC)", "All / 22GA x 48 HDG Master", "All / 22GA x 48 PPGI (SEC)", "All / 22GA x 48 PPGL (SEC)", "All / 22GA x 48 RBW", "All / 22GA x 48 RD HDG Master Coil", "All / 22GA x 48 RD SDI Gray / White HDG", "All / 22GA x 6 HDG", "All / 22GA x 6.55 HDG", "All / 24GA ACR GVLM Master (44\" - 65\")", "All / 24GA ACR GVLM Master (<39.99\")", "All / 24GA GVLM Slit Coil", "All / 24GA PPGI (44\" - 65\")", "All / 24GA PPGI (<39.99\")", "All / 24GA PPGL (<39.99\")", "All / 24GA x 29 PPGL (SEC)", "All / 24GA x 37.5 PPGI", "All / 24GA x 43 ACR GVLM (SEC)", "All / 24GA x 43 GVLM", "All / 24GA x 43 PPGL (SEC)", "All / 24GA x 44 GVLM (SEC)", "All / 24GA x 44 PPGL (SEC)", "All / 24GA x 44.5 PPGL (SEC)", "All / 24GA x 44.5 RBW", "All / 24GA x 47.312 PPGI (SEC)", "All / 24GA x 48 ACR GVLM (SEC)", "All / 24GA x 48 ACR GVLM (Sheets)", "All / 24GA x 48 GVLM (SEC)", "All / 24GA x 48 PPGI (SEC)", "All / 24GA x 48 PPGL (SEC)", "All / 24GA x 50 GVLM (SEC)", "All / 24GA x 50 PPGL (SEC)", "All / 24GA x 8.156 PPGI", "All / 25GA x 48 HDG (SEC)", "All / 26GA ACR GVLM (<39.99\")", "All / 26GA CR", "All / 26GA Drip Edge", "All / 26GA GVLM (44\" - 47.99\")", "All / 26GA GVLM Slit Coil", "All / 26GA HDG Master", "All / 26GA HDG Slit Coil", "All / 26GA PPGL (49\"+)", "All / 26GA PPGL Slit Coil", "All / 26GA Painted CZ", "All / 26GA RBW", "All / 26GA x 16 ACR GVLM", "All / 26GA x 16 GVLM", "All / 26GA x 21 PPGL (SEC)", "All / 26GA x 28 GVLM (SEC)", "All / 26GA x 36 GVLM (SEC)", "All / 26GA x 41 9/16 ACR GVLM (SEC)", "All / 26GA x 41 PPGL (SEC)", "All / 26GA x 41-9/16 GVLM (SEC)", "All / 26GA x 41-9/16 PPGI (SEC)", "All / 26GA x 41-9/16 PPGL (SEC)", "All / 26GA x 41-9/16 Poly PPGL", "All / 26GA x 42 PPGL (SEC)", "All / 26GA x 43 ACR GVLM (SEC)", "All / 26GA x 43 GVLM (SEC)", "All / 26GA x 43 PPGI (SEC)", "All / 26GA x 43 PPGL (SEC)", "All / 26GA x 43 Poly PPGL", "All / 26GA x 44 GVLM (SEC)", "All / 26GA x 45 GVLM (SEC)", "All / 26GA x 45 PPGL (SEC)", "All / 26GA x 48 ACR GVLM (SEC)", "All / 26GA x 48 GVLM (SEC)", "All / 26GA x 48 HDG (SEC)", "All / 26GA x 48 PPGI (SEC)", "All / 26GA x 48 PPGL (SEC)", "All / 26GA x 48 RBW", "All / 26GA x 49.5 PPGL (SEC)", "All / 26GA x 5.875 PPGL", "All / 26GA x 6 PPGL (SEC)", "All / 26GA x 7.18 ACR HDG", "All / 26GA x 71.1 PPGI (SEC)", "All / 26GA x 9.00 GVLM", "All / 26GA x 9.24 GVLM", "All / 28GA PPGI (<39.99\")", "All / 28GA x 16 ACR GVLM", "All / 28GA x 41 PPGI (SEC)", "All / 28GA x 41 PPGL (SEC)", "All / 28GA x 48 GVLM (SEC)", "All / 28GA x 48 RBW", "All / 28GA x 6.55 ACR HDG", "All / 28GA x 8.5 ACR GVLM", "All / 29GA PPGI (<39.99\")", "All / 29GA RBW", "All / 29GA RBW CZ", "All / 29GA x 16 ACR HDG", "All / 29GA x 18 ACR GVLM", "All / 29GA x 2.5 ACR GVLM", "All / 29GA x 20 ACR GVLM", "All / 29GA x 3.25 GVLM", "All / 29GA x 3.9 GVLM", "All / 29GA x 3.90 ACR GVLM", "All / 29GA x 35.948 PPGI (SEC)", "All / 29GA x 35.948 PPGI (SEC) (suggested)", "All / 29GA x 37.1 PPGI (SEC)", "All / 29GA x 40 PPGI (SEC)", "All / 29GA x 41 ACR GVLM (SEC)", "All / 29GA x 41 ACR HDG (SEC)", "All / 29GA x 41 GVLM (SEC)", "All / 29GA x 41 HDG (SEC)", "All / 29GA x 41 PPGI (SEC)", "All / 29GA x 41 PPGL (SEC)", "All / 29GA x 41 Poly PPGI", "All / 29GA x 41 Poly PPGL", "All / 29GA x 41 RBW", "All / 29GA x 41 ZAM", "All / 29GA x 41-9/16 PPGI (SEC)", "All / 29GA x 41-9/16 PPGL (SEC)", "All / 29GA x 42 PPGL (SEC)", "All / 29GA x 43 GVLM (SEC)", "All / 29GA x 43 PPGI (SEC)", "All / 29GA x 43 PPGL (SEC)", "All / 29GA x 43 Poly PPGL", "All / 29GA x 44 GVLM (SEC)", "All / 29GA x 44.5 HDG", "All / 29GA x 48 ACR (SEC)", "All / 29GA x 48 GVLM (SEC)", "All / 29GA x 48 PPGI (SEC)", "All / 29GA x 48 RBW", "All / 29GA x 5.25 ACR HDG", "All / 29GA x 9.00 GVLM", "All / 29GA x 9.56 ACR GVLM", "All / 3/16\" HR Plate", "All / 3/16\" x 60 HR Master Coil", "All / 3/16\" x 81 HR Master Coil", "All / 3/8\" HR Plate", "All / 3/8\" x 72 HR Master", "All / 30GA x 40 GVLM (SEC)", "All / 30GA x 48 GVLM (SEC)", "All / 30GA x 48 PPGI (SEC)", "All / 30GA x 48 RBW", "All / 32GA ALUMINIO", "All / 32GA HDG Master", "All / 32GA HDG Master (<39.99\")", "All / 32GA PPGI Master", "All / 5/8\" x 60 HR Plate", "All / 9GA HDG Master (43.11\" - 46.99\")", "All / ALL", "All / BRT Pups", "All / CAL 17 RF Master (<39.99\")", "All / CAL 20 GALVANIZADO (<39.99\")", "All / CAL 20 PINTRO (49\"+)", "All / CAL 22 GALVANIZADO (<39.99\")", "All / CAL 22 RBW (47\" - 48.99\")", "All / CAL 22 RBW (49\"+)", "All / CAL 23 GALVANIZADO (<39.99\")", "All / CAL 23 RBW (<39.99\")", "All / CAL 23 RF MASTER (49\"+)", "All / CAL 24 PINTRO (47\" - 48.99\")", "All / CAL 24 PINTRO (<39.99\")", "All / CAL 24 RBW (<39.99\")", "All / CAL 24 ZINTRO (40\" - 43.10\")", "All / CAL 24Ga RBW (<39.99\")", "All / CAL 25 GALVANIZADO (<39.99\")", "All / CAL 25 PINTRO (47\" - 48.99\")", "All / CAL 25 PINTRO (49\"+)", "All / CAL 25 PINTRO 4\"", "All / CAL 25 PINTRO 6\"", "All / CAL 25 ZINTRO (47\" - 48.99\")", "All / CAL 26 PINTRO (47\" - 48.99\")", "All / CAL 26 PINTRO (49\"+)", "All / CAL 26 ZINTRO (43.11\" - 46.99\")", "All / CAL 26 ZINTRO (49\"+)", "All / CAL 27 RBW (47\" - 48.99\")", "All / CAL 28 PINTRO (40\" - 43.10\")", "All / CAL 28 RBW (47\" - 48.99\")", "All / CAL 28 ZINTRO (40\" - 43.10\")", "All / CAL 29 GALVANIZADO (47\" - 48.99\")", "All / CAL 29 GALVANIZADO (<39.99\")", "All / CAL 29 PINTRO (<39.99\")", "All / CAL 29 RBW (47\" - 48.99\")", "All / CAL 30 GALVANIZADO (47\" - 48.99\")", "All / CAL 30 GALVANIZADO (<39.99\")", "All / CAL 30 ZINTRO (40\" - 43.10\")", "All / CAL 31 RF MASTER (40\" - 43.10\")", "All / CAL 32 ZINTRO (<39.99\")", "All / ETP Coils", "All / ETP Sheets", "All / HR Plate", "All / LITHO", "All / SCRAP", "All / TFS CTD", "All / TRANS COIL", "All / Tin Plate RBW", "CAL 24Ga RBW (<39.99\")", "Deliveries", "Goods", "REVIEW - not in list", "Services"];
+const $ = id => document.getElementById(id);
+const store = { get(k,d){ try{ const v = localStorage.getItem('ssodoo_'+k); return v ? JSON.parse(v) : d; }catch(e){ return d; } },
+                set(k,v){ try{ localStorage.setItem('ssodoo_'+k, JSON.stringify(v)); }catch(e){} } };
+let CATS = store.get('cats', BUILTIN_CATS);
+let GAUGES = store.get('gauges', DEFAULT_GAUGES);
+let catIndex = indexCategories(CATS);
+let ROWS = [];   // raw rows (editable fields)
+
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+
+// ---------- logging ----------
+function log(msg, cls){ const d = document.createElement('div'); if (cls) d.className = cls; d.textContent = msg; $('log').appendChild(d); }
+
+// ---------- category settings ----------
+function refreshCats(){
+  catIndex = indexCategories(CATS);
+  $('catCount').textContent = CATS.length;
+  $('catText').value = CATS.join('\n');
+  $('catList').innerHTML = CATS.map(c => `<option value="${c.replace(/"/g,'&quot;')}">`).join('');
+}
+$('catSave').onclick = () => { CATS = [...new Set($('catText').value.split('\n').map(s=>s.trim()).filter(Boolean))]; store.set('cats', CATS); refreshCats(); render(); };
+$('catReset').onclick = () => { CATS = BUILTIN_CATS.slice(); store.set('cats', CATS); refreshCats(); render(); };
+$('catFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const wb = XLSX.read(await f.arrayBuffer());
+  const aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1});
+  let col = 0; const h = (aoa[0]||[]).map(x => String(x||'').toLowerCase());
+  const j = h.findIndex(x => /display name|product category|name|complete name/.test(x)); if (j >= 0) col = j;
+  const list = aoa.slice(j >= 0 ? 1 : 0).map(r => String(r[col]||'').trim()).filter(Boolean);
+  CATS = [...new Set(list)]; store.set('cats', CATS); refreshCats(); render();
+  log(`Loaded ${CATS.length} product categories from ${f.name}.`, 'ok');
+};
+function renderGauges(){
+  $('gBody').innerHTML = GAUGES.map((g,i) => `<tr><td><input type="number" value="${g[0]}" data-i="${i}" data-k="0"></td><td><input type="number" step="0.0001" value="${g[1]}" data-i="${i}" data-k="1"></td><td><input type="number" step="0.0001" value="${g[2]}" data-i="${i}" data-k="2"></td></tr>`).join('');
+}
+$('gSave').onclick = () => { $('gBody').querySelectorAll('input').forEach(inp => { GAUGES[+inp.dataset.i][+inp.dataset.k] = parseFloat(inp.value); }); store.set('gauges', GAUGES); render(); };
+$('gReset').onclick = () => { GAUGES = DEFAULT_GAUGES.map(g=>g.slice()); store.set('gauges', GAUGES); renderGauges(); render(); };
+
+// ---------- file reading ----------
+const drop = $('drop');
+drop.onclick = () => $('file').click();
+drop.ondragover = e => { e.preventDefault(); drop.classList.add('over'); };
+drop.ondragleave = () => drop.classList.remove('over');
+drop.ondrop = e => { e.preventDefault(); drop.classList.remove('over'); handleFiles([...e.dataTransfer.files]); };
+$('file').onchange = e => { handleFiles([...e.target.files]); e.target.value = ''; };
+$('readPaste').onclick = () => { const t = $('paste').value; if (!t.trim()) return; addParsed(parseText(t), 'pasted text'); };
+document.addEventListener('paste', e => {
+  const img = [...(e.clipboardData||{}).items||[]].find(i => i.type.startsWith('image/'));
+  if (img && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA') handleFiles([img.getAsFile()]);
+});
+
+async function handleFiles(files){
+  for (const f of files){
+    const name = f.name || 'pasted image';
+    try {
+      log(`Reading ${name}…`);
+      if (/\.(xlsx|xlsm|xls|csv)$/i.test(name)) addParsed(await readSheet(f), name);
+      else if (/\.pdf$/i.test(name)) addParsed(await readPdf(f), name);
+      else if (/^image\//.test(f.type) || /\.(png|jpe?g|webp)$/i.test(name)) addParsed(await readImage(f), name);
+      else addParsed(parseText(await f.text()), name);
+    } catch (err) { console.error(err); log(`✗ ${name}: ${err.message}`, 'err'); }
+  }
+}
+async function readSheet(f){
+  const wb = XLSX.read(await f.arrayBuffer(), {cellDates:false});
+  let best = {rows:[]}, kind = 'Spreadsheet';
+  for (const sn of wb.SheetNames){
+    if (/categor/i.test(sn)) continue;
+    const aoa = XLSX.utils.sheet_to_json(wb.Sheets[sn], {header:1, raw:true, defval:null});
+    const r = parseSheetRows(aoa, {onlyAccepted: $('onlyAcc').checked});
+    if (r.rows.length > best.rows.length){ best = r; kind = r.isTemplate ? `Existing Odoo upload (sheet "${sn}")` : `Spreadsheet (sheet "${sn}")`; }
+  }
+  if (best.isTemplate && !$('iref').value){ const refs = [...new Set(best.rows.map(r=>r.iref).filter(Boolean))]; if (refs.length === 1) $('iref').value = refs[0]; }
+  return {rows: best.rows, kind};
+}
+async function readPdf(f){
+  if (!window.pdfjsLib) throw new Error('PDF reader did not load (check internet connection).');
+  const doc = await pdfjsLib.getDocument({data: new Uint8Array(await f.arrayBuffer())}).promise;
+  const pages = []; let scanned = 0;
+  for (let p = 1; p <= doc.numPages; p++){
+    const pg = await doc.getPage(p); const vp = pg.getViewport({scale:1});
+    const tc = await pg.getTextContent();
+    const items = tc.items.filter(i => i.str && i.str.trim()).map(i => ({str:i.str, x:i.transform[4], y:vp.height - i.transform[5]}));
+    if (items.length < 5){
+      scanned++;
+      const c = document.createElement('canvas'); const v2 = pg.getViewport({scale:2.5}); c.width = v2.width; c.height = v2.height;
+      await pg.render({canvasContext:c.getContext('2d'), viewport:v2}).promise;
+      const txt = await ocr(c); pages.push({items:null, text:txt});
+    } else pages.push({items, text: itemsToLines(items).join('\n')});
+  }
+  if (scanned) log(`  ${scanned} scanned page(s) read with OCR — double-check values.`);
+  return parseAnyText(pages.map(p=>p.text).join('\n'), pages);
+}
+let tessPromise = null;
+function loadTesseract(){
+  if (window.Tesseract) return Promise.resolve();
+  if (!tessPromise) tessPromise = new Promise((res, rej) => { const s = document.createElement('script'); s.src = 'https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js'; s.onload = res; s.onerror = () => rej(new Error('OCR engine did not load')); document.head.appendChild(s); });
+  return tessPromise;
+}
+async function ocr(img){
+  await loadTesseract(); log('  Running OCR (first time can take ~20 s)…');
+  const { data } = await Tesseract.recognize(img, 'eng', { tessedit_pageseg_mode: 6, preserve_interword_spaces: '1' });
+  return data.text;
+}
+async function readImage(f){ const txt = await ocr(f); const r = parseText(txt); r.ocr = true; return r; }
+function parseText(t){
+  t = t.replace(/\r/g,'');
+  let r = parseAnyText(t, null);
+  if (!r.rows.length){
+    // try as a tab/comma separated table
+    const aoa = t.split('\n').map(L => L.includes('\t') ? L.split('\t') : L.split(/\s{2,}|,(?=(?:[^"]*"[^"]*")*[^"]*$)/));
+    const s = parseSheetRows(aoa, {onlyAccepted: $('onlyAcc').checked});
+    if (s.rows.length) r = {rows:s.rows, kind:'Pasted table'};
+  }
+  return r;
+}
+function addParsed(r, name){
+  if (!r.rows.length){ log(`✗ ${name}: no coils recognized (${r.kind}). Add rows by hand or paste the table text.`, 'err'); return; }
+  r.rows.forEach(x => { x._file = name; });
+  ROWS.push(...r.rows);
+  if (!$('iref').value && r.rows[0].pxg) $('iref').value = r.rows[0].pxg;
+  log(`✓ ${name}: ${r.rows.length} coil(s) · ${r.kind}${r.ocr ? ' (OCR — check every value)' : ''}`, 'ok');
+  render();
+}
+
+// ---------- grid ----------
+const EDIT = [ // [label, raw field, css]
+  ['Name','name','w-name'],['Mill Coil #','mill',''],['Skid #','skid',''],['Product category','categoryManual','w-cat'],
+  ['Cost $/lb','cost',''],['Ga.','ga',''],['Thick.','thick',''],['Width','width',''],['Grade','grade',''],['Ctg Wt.','ctg',''],
+  ['Wt. (lb)','weight',''],['Len.','length',''],['Surface','surface','w-surf'],['Comments','commentsManual','w-com'],['Units','units',''],['Load','load',''],
+];
+const FLAGKEY = {name:'Name',categoryManual:'Product category',cost:'Cost',ga:'Ga.',width:'Width',weight:'Wt.'};
+function ctx(){ return {catIndex, gauges:GAUGES, iref:$('iref').value.trim(), costCwt: parseFloat($('cwt').value)||0, location:$('loc').value.trim(), pxg:$('pxg').checked}; }
+function render(){
+  const c = ctx(); const tb = $('tbl').tBodies[0];
+  $('tbl').tHead.innerHTML = '<tr><th>#</th>' + EDIT.map(e=>`<th>${e[0]}</th>`).join('') + '<th>Source</th><th></th></tr>';
+  const names = {};
+  ROWS.forEach(r => { names[r.name] = (names[r.name]||0) + 1; });
+  tb.innerHTML = '';
+  ROWS.forEach((r, i) => {
+    const {o, flags} = finalizeRow(r, c);
+    if (names[r.name] > 1) flags.add('Name');
+    r._out = o; r._flags = flags;
+    const tr = document.createElement('tr');
+    tr.innerHTML = `<td class="muted">${i+1}</td>` + EDIT.map(([lab, key, css]) => {
+      let v;
+      if (key === 'categoryManual') v = o['Product category'];
+      else if (key === 'commentsManual') v = o['Comments'];
+      else if (key === 'cost') v = o['Cost'] ?? '';
+      else if (key === 'ga') v = o['Ga.'] ?? '';
+      else if (key === 'surface') v = o['Surface'];
+      else v = r[key] ?? '';
+      const fl = FLAGKEY[key] && flags.has(FLAGKEY[key]);
+      return `<td class="${css}${fl?' flag':''}"><input data-i="${i}" data-k="${key}" value="${String(v).replace(/"/g,'&quot;')}"${key==='categoryManual'?' list="catList"':''}></td>`;
+    }).join('') + `<td class="muted">${(r._file||'manual').slice(0,28)}</td><td class="del"><button class="danger" data-del="${i}">✕</button></td>`;
+    tb.appendChild(tr);
+  });
+  $('export').disabled = !ROWS.length;
+  summary();
+}
+$('tbl').addEventListener('change', e => {
+  const t = e.target; if (!t.dataset.k) return;
+  const r = ROWS[+t.dataset.i], k = t.dataset.k, v = t.value.trim();
+  if (k === 'cost'){ let n = parseFloat(v); if (n > 5) n = n/100; r.cost = isFinite(n) ? n : null; }
+  else if (['ga','thick','width','weight','length','units'].includes(k)) r[k] = v === '' ? null : parseFloat(v.replace(/,/g,''));
+  else if (k === 'categoryManual') r.categoryManual = v, r.category = v;
+  else if (k === 'surface') { r.surface = v; r.topcoat = ''; }
+  else r[k] = v;
+  render();
+});
+$('tbl').addEventListener('click', e => { const d = e.target.dataset.del; if (d !== undefined){ ROWS.splice(+d, 1); render(); } });
+$('addRow').onclick = () => { ROWS.push({name:'', _file:'manual', _typeHint:''}); render(); };
+$('recalc').onclick = render;
+$('clearAll').onclick = () => { if (ROWS.length && confirm('Remove all rows?')){ ROWS = []; $('log').innerHTML = ''; render(); } };
+['iref','cwt','loc','pxg'].forEach(id => $(id).addEventListener('change', render));
+
+function summary(){
+  if (!ROWS.length){ $('summary').textContent = 'No coils yet.'; return; }
+  const lb = ROWS.reduce((s,r) => s + (r._out['Wt.']||0), 0);
+  const usd = ROWS.reduce((s,r) => s + (r._out['Wt.']||0) * (r._out['Cost']||0), 0);
+  const flagged = ROWS.map((r,i) => r._flags.size ? `<span class="pill">#${i+1} ${[...r._flags].join(', ')}</span>` : '').join('');
+  const groups = {}; ROWS.forEach(r => { const k = r._out['Load'] || r.location || ''; if (k){ groups[k] = groups[k] || {n:0, lb:0}; groups[k].n++; groups[k].lb += r._out['Wt.']||0; } });
+  $('summary').innerHTML = `<div><b>${ROWS.length}</b>coils</div><div><b>${lb.toLocaleString()}</b>lb</div><div><b>$${usd.toLocaleString(undefined,{minimumFractionDigits:2, maximumFractionDigits:2})}</b>total cost</div>` +
+    (Object.keys(groups).length > 1 ? `<div>${Object.entries(groups).map(([k,g]) => `${k}: ${g.n} coils · ${g.lb.toLocaleString()} lb`).join('<br>')}</div>` : '') +
+    `<div style="flex-basis:100%">${flagged ? 'Needs attention: ' + flagged : '<span style="color:var(--ok)">✓ No yellow cells</span>'}</div>`;
+}
+
+// ---------- export ----------
+function safe(s){ return String(s).replace(/[\/\\:*?"<>|#&']/g,' ').replace(/\s+/g,' ').trim(); }
+async function buildWorkbook(rows){
+  const wb = new ExcelJS.Workbook();
+  const ws = wb.addWorksheet('Odoo Upload');
+  ws.addRow(COLUMNS);
+  ws.getRow(1).eachCell(c => { c.font = {bold:true, color:{argb:'FFFFFFFF'}}; c.fill = {type:'pattern', pattern:'solid', fgColor:{argb:'FF1F4E78'}}; c.alignment = {horizontal:'center', vertical:'middle', wrapText:true}; });
+  ws.columns.forEach((col, i) => { col.width = COL_WIDTHS[i]; });
+  for (const r of rows){
+    const row = ws.addRow(COLUMNS.map(k => r._out[k] === '' ? null : r._out[k]));
+    COLUMNS.forEach((k, j) => {
+      const cell = row.getCell(j+1);
+      if (k === 'Cost') cell.numFmt = '0.0000';
+      if (k === 'Thick.') cell.numFmt = '0.0000';
+      if (k === 'Wt.' || k === 'Len.') cell.numFmt = '#,##0';
+      if (r._flags.has(k)) cell.fill = {type:'pattern', pattern:'solid', fgColor:{argb:'FFFFFF00'}};
+    });
+  }
+  ws.views = [{state:'frozen', ySplit:1}];
+  const pc = wb.addWorksheet('Product Categories');
+  pc.addRow(['Product Categories']); pc.getRow(1).font = {bold:true};
+  CATS.forEach(c => pc.addRow([c])); pc.getColumn(1).width = 50;
+  return wb;
+}
+async function download(rows, label){
+  const wb = await buildWorkbook(rows);
+  const buf = await wb.xlsx.writeBuffer();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([buf], {type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}));
+  a.download = safe(`Odoo Upload - ${$('iref').value || 'no ref'}${label ? ' - ' + label : ''} - ${rows.length} coil${rows.length === 1 ? '' : 's'}`) + '.xlsx';
+  document.body.appendChild(a); a.click(); a.remove();
+}
+$('export').onclick = async () => {
+  render();
+  if (!$('iref').value.trim() && !ROWS.every(r => r._out['internal reference'])){ alert('Enter the internal reference first.'); $('iref').focus(); return; }
+  const mode = $('split').value;
+  if (!mode) return download(ROWS, '');
+  if (mode === 'halves'){ const h = Math.ceil(ROWS.length/2); await download(ROWS.slice(0,h), 'Part 1 of 2'); await download(ROWS.slice(h), 'Part 2 of 2'); return; }
+  const key = r => mode === 'load' ? (r._out['Load'] || 'No load') : mode === 'mill' ? (r.mill || r.parent || 'Other') : (r.location || $('loc').value || 'No location');
+  const groups = {}; ROWS.forEach(r => { (groups[key(r)] = groups[key(r)] || []).push(r); });
+  for (const [k, rows] of Object.entries(groups)) await download(rows, k);
+};
+
+refreshCats(); renderGauges(); render();
+</script>
+</body>
+</html>
