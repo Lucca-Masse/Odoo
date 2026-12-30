@@ -71,6 +71,10 @@ footer{text-align:center;color:var(--steel);font-size:12px;padding:20px}
   <div class="row" style="margin-top:10px">
     <label class="chk"><input type="checkbox" id="onlyAcc" checked> Bid lists: only "Accepted" rows</label>
     <label class="chk"><input type="checkbox" id="pxg"> PXG / processing output (leave Cost blank)</label>
+    <label class="chk"><input type="checkbox" id="noCom"> Leave Comments empty</label>
+    <label class="chk">Work-order thickness <select id="woThick" style="width:auto"><option value="min">MIN GA</option><option value="mid">Midpoint</option><option value="max">MAX GA</option></select></label>
+    <label class="chk">Company tag <select id="company" style="width:auto"><option>SSNA</option><option>SSI</option><option value="">none</option></select></label>
+    <label class="chk">Extra tags for every coil <input id="extraTags" type="text" style="width:220px" placeholder="e.g. Go Live,Sinton"></label>
   </div>
 </section>
 
@@ -78,8 +82,8 @@ footer{text-align:center;color:var(--steel);font-size:12px;padding:20px}
   <h2>2 · Add source files</h2>
   <div id="drop" class="drop">
     <b>Drop files here</b> or click to choose<br>
-    <span class="muted">.xlsx · .xls · .csv · .pdf (Precoat invoices, SDI field rejects, slitter work orders, coil lists) · .png/.jpg screenshots (OCR) · .txt</span>
-    <input id="file" type="file" multiple accept=".xlsx,.xls,.xlsm,.csv,.pdf,.png,.jpg,.jpeg,.webp,.txt" hidden>
+    <span class="muted">.xlsx · .xls · .csv · .pdf (Precoat invoices, SDI field rejects, slitter work orders, aged/coil lists, any table with headers) · screenshots (OCR) · .docx · .eml emails (+ attachments) · .html · .txt — or paste a screenshot with Ctrl/Cmd+V</span>
+    <input id="file" type="file" multiple accept=".xlsx,.xls,.xlsm,.csv,.pdf,.png,.jpg,.jpeg,.webp,.gif,.bmp,.txt,.docx,.eml,.mht,.html,.htm,.msg" hidden>
   </div>
   <details style="margin-top:10px"><summary>…or paste text (copied tables, emails, OCR output)</summary>
     <textarea id="paste" placeholder="Paste here, then click Read text"></textarea>
@@ -114,6 +118,12 @@ footer{text-align:center;color:var(--steel);font-size:12px;padding:20px}
     <textarea id="catText" style="min-height:200px;margin-top:8px"></textarea>
     <div class="row" style="margin-top:6px"><button class="sec" id="catSave">Save list</button></div>
   </details>
+  <details style="margin-top:10px"><summary>Product tags (<span id="tagCount">0</span>)</summary>
+    <p class="muted">Tags are written to the <b>Tag#</b> column, comma-separated with no spaces, using only tags that exist in Odoo (most-used spelling). Upload a fresh "Odoo Tags" export (sheet "Product Tags": Tag, # Products using it) or edit below as <i>tag;uses</i> per line.</p>
+    <div class="row"><input type="file" id="tagFile" accept=".xlsx,.xls,.csv"><button class="sec" id="tagReset">Reset to built-in list</button></div>
+    <textarea id="tagText" style="min-height:160px;margin-top:8px"></textarea>
+    <div class="row" style="margin-top:6px"><button class="sec" id="tagSave">Save tags</button></div>
+  </details>
   <details style="margin-top:10px"><summary>Gauge table (thickness → gauge)</summary>
     <p class="muted">Used only when the source gives thickness but no gauge. Edit ranges as needed.</p>
     <table class="gtab"><thead><tr><th>Gauge</th><th>Min thick.</th><th>Max thick.</th></tr></thead><tbody id="gBody"></tbody></table>
@@ -128,6 +138,8 @@ footer{text-align:center;color:var(--steel);font-size:12px;padding:20px}
       <li>Category = same gauge + type at the closest width in your list (within 1.25"; slit widths must match), else a fitting range category, else blank &amp; yellow. Never invents a name.</li>
       <li>PXG outputs: give the master coil # and load an Odoo stock export — grade, coating, thickness and mill coil # are copied from the master (Odoo values win over the screenshot).</li>
       <li>Coating shown Odoo-style (G60 → G060, ZLAM50 → AZ50). Missing grade / coating / thickness = yellow.</li>
+      <li>Slitter closed work orders print only MIN GA / MAX GA: thickness = MIN GA by default (switch to midpoint or MAX GA in Order details). A thickness from the master coil in Odoo wins.</li>
+      <li>Tags (Tag# column): company tag, gauge (26ga), gauge + type (26GA PPGL), Pre-painted / GVLM / HDG, coating, grade, color, Slit Coil, Hat Channel (18GA 5.25/2.00), Prime or Secondary, RBW / Poly / Acrylic, Field Claims SDI, Sinton — only if the tag exists in Odoo. Edit per coil in the grid.</li>
       <li>"Granite City" = PCM Northgate in Odoo. Precoat purchases: one file per plant (use Split → location).</li>
       <li>Nothing is sent anywhere: files are read in your browser only. This tool never changes Odoo.</li>
     </ul>
@@ -420,8 +432,8 @@ function parseFieldReject(text){
 function parseLotTable(text){
   const rows = [];
   const lines = text.split(/\n/);
-  let width = null, gauge = null, type = '';
-  const pxg = (text.match(/REF PO:\s*(PXG\/\d+)/i)||text.match(/(PXG\/\d+)/i)||[])[1] || '';
+  let width = null, gauge = null, type = '', gaMin = null, gaMax = null;
+  const pxg = ((text.match(/REF PO:\s*(PXG[\/\- ]?\d+)/i)||text.match(/(PXG[\/\- ]?\d+)/i)||[])[1] || '').toUpperCase().replace(/^PXG[\/\- ]?/, 'PXG/');
   const wo = (text.match(/WORKORDER#:\s*(\d+)/i)||[])[1];
   const heats = {}; // vendor coil -> heat
   const reH = /^\s*\d{2,4}\s+([\d.]+)\s+(\d{5,})\s+(\S+)\s+([\d,.]+)\s+(\S+)\s*$/;
@@ -429,6 +441,8 @@ function parseLotTable(text){
   for (const L of lines){
     const c = L.match(/X\s+([\d.]+)\s*IN\b/i); if (c) width = +c[1];
     const g = L.match(/(\d{1,2})\s*ga\b/i); if (g) gauge = +g[1];
+    const mn = L.match(/MIN GA\s+(0?\.\d+)/i); if (mn) gaMin = +mn[1];
+    const mx = L.match(/MAX GA\s+(0?\.\d+)/i); if (mx) gaMax = +mx[1];
     if (/galv|gzc/i.test(L)) type = 'GALV';
     if (/galvalume|gvlm|\bAZ/i.test(L)) type = 'GALVALUME';
     const m = L.match(/^\s*(\d{5,})\s+(\d+)\s+([\d,]+\.\d+)\s+([\d,]+)\s+(\S+)\s+(\S+)\s+(\d+)\s*$/);
@@ -438,7 +452,7 @@ function parseLotTable(text){
         name: m[1], units: +m[2], weight: num(m[4]), mill: m[5], parent: m[6], length: +m[7],
         width, ga: gauge, surface: /BARE/i.test(text) || type ? 'BARE' : '', _typeHint: type || 'GALV',
         heat: h.heat || '', defect: `Slit from ${m[5]} (lot ${m[6]})`, ref: wo ? `WO ${wo}` : '', pxg,
-        cost: null, _src: 'lots', _pxg: true,
+        cost: null, _src: 'lots', _pxg: true, _gaMin: gaMin, _gaMax: gaMax,
       });
     }
   }
@@ -464,6 +478,87 @@ function parseKeyValue(text){
   }];
 }
 
+
+
+// ---------- generic tables: PDF (by x position) and fixed-width text ----------
+function groupLines(items){
+  const sorted = items.filter(i => i.str.trim()).slice().sort((a,b) => a.y - b.y || a.x - b.x);
+  const lines = [];
+  for (const it of sorted){ const L = lines[lines.length-1]; if (L && Math.abs(L.y - it.y) <= 3) L.items.push(it); else lines.push({y:it.y, items:[it]}); }
+  lines.forEach(L => L.items.sort((a,b)=>a.x-b.x));
+  return lines;
+}
+function explodeItem(it){
+  // split an item into words with estimated x ranges (proportional to characters)
+  const str = it.str; const w = it.w || str.length * 4.5; const per = w / Math.max(1, str.length);
+  const out = []; const re = /\S+/g; let m;
+  while ((m = re.exec(str))) out.push({s:m[0], x0: it.x + m.index*per, x1: it.x + (m.index + m[0].length)*per});
+  return out;
+}
+function headerSegments(words){
+  const segs = []; let i = 0;
+  while (i < words.length){
+    let took = 0;
+    for (let n = Math.min(4, words.length - i); n >= 1; n--){
+      const phrase = words.slice(i, i+n).map(w=>w.s).join(' ');
+      if (mapHeader(phrase)){ segs.push({s:phrase, x0:words[i].x0, x1:words[i+n-1].x1, known:true}); took = n; break; }
+    }
+    if (!took){
+      const last = segs[segs.length-1];
+      if (last && !last.known && words[i].x0 - last.x1 < 8){ last.s += ' ' + words[i].s; last.x1 = words[i].x1; }
+      else segs.push({s:words[i].s, x0:words[i].x0, x1:words[i].x1, known:false});
+      took = 1;
+    }
+    i += took;
+  }
+  return segs;
+}
+function parsePdfTables(pages, opts){
+  const aoa = [];
+  for (const p of pages){
+    if (!p.items) { aoa.push(...textToAoa(p.text)); continue; }
+    const lines = groupLines(p.items); let segs = null;
+    for (const L of lines){
+      const words = L.items.flatMap(explodeItem);
+      const hs = headerSegments(words);
+      if (hs.filter(x => x.known).length >= 3){ segs = hs; aoa.push(hs.map(x => x.s)); continue; }
+      if (!segs) continue;
+      if (hs.filter(x => x.known).length >= 2 && words.length < 12) continue; // repeated header fragments
+      const row = new Array(segs.length).fill(null);
+      for (const wd of words){
+        let best = -1, bo = 0;
+        segs.forEach((sg, j) => {
+          const lo = sg.x0 - 2, hi = j+1 < segs.length ? segs[j+1].x0 - 2 : Infinity;
+          const ov = Math.min(hi, wd.x1) - Math.max(lo, wd.x0);
+          if (ov > bo){ bo = ov; best = j; }
+        });
+        if (best < 0){ let bd = Infinity; segs.forEach((sg, j) => { const d = Math.abs((sg.x0+sg.x1)/2 - (wd.x0+wd.x1)/2); if (d < bd){ bd = d; best = j; } }); }
+        row[best] = row[best] ? row[best] + ' ' + wd.s : wd.s;
+      }
+      aoa.push(row);
+    }
+  }
+  return parseSheetRows(aoa, opts||{});
+}
+// fixed-width or tab text table → array of arrays (header positions define columns)
+function textToAoa(text){
+  const lines = String(text).replace(/\r/g,'').split('\n'); const out = []; let starts = null;
+  for (const L of lines){
+    if (L.includes('\t')){ out.push(L.split('\t')); continue; }
+    const cells = []; const re = /\S+(?: \S+)*/g; let m;
+    while ((m = re.exec(L))) cells.push({s:m[0], x:m.index});
+    if (cells.map(c => mapHeader(c.s)).filter(Boolean).length >= 3){ starts = cells.map(c => c.x); out.push(cells.map(c => c.s)); continue; }
+    if (!starts){ out.push(L.split(/\s{2,}/)); continue; }
+    const row = new Array(starts.length).fill(null);
+    for (const c of cells){
+      let best = 0, bd = Infinity; const cx = c.x;
+      starts.forEach((sx, j) => { const d = Math.abs(sx - cx); if (d < bd){ bd = d; best = j; } });
+      row[best] = row[best] ? row[best] + ' ' + c.s : c.s;
+    }
+    out.push(row);
+  }
+  return out;
+}
 
 // ---------- Precoat CoilZone "Coil Details" (screenshots / copied text) ----------
 const PRECOAT_PLANTS = {'02':'Precoat Granite City (PCM Northgate)','05':'Precoat Houston TX','08':'Precoat Portage','14':'Precoat Greenfield','15':'Precoat Kingsbury','16':'Precoat Hawesville KY','17':'Precoat Weirton WV'};
@@ -493,7 +588,7 @@ function parseCoilZone(text){
   return rows;
 }
 
-function parseAnyText(text, pages){
+function parseAnyText(text, pages, opts){
   // pages: [{items, text}] when from PDF
   if (/PRECOAT METALS/i.test(text) && /INVOICE/i.test(text) && pages && pages.some(p=>p.items)){
     const r = []; for (const p of pages) r.push(...parsePrecoatPage(p.items, p.text)); if (r.length) return {rows:r, kind:'Precoat invoice'};
@@ -502,7 +597,9 @@ function parseAnyText(text, pages){
   if (/Lot Number\s+Pieces/i.test(text)){ const r = parseLotTable(text); if (r.length) return {rows:r, kind:'Lot / slitter list'}; }
   if (/Metal\s*Spec/i.test(text) && /Coil\s*#/i.test(text)){ const r = parseCoilZone(text); if (r.length) return {rows:r, kind:'Precoat CoilZone coil details'}; }
   if (/Coil No\.?:/i.test(text)){ const r = parseKeyValue(text); if (r.length) return {rows:r, kind:'Coil detail page'}; }
-  if (/PRECOAT/i.test(text)){ const r = parsePrecoatText(text); if (r.length) return {rows:r, kind:'Precoat invoice (text)'}; }
+  if (/PRECOAT METALS/i.test(text) && /INVOICE/i.test(text)){ const r = parsePrecoatText(text); if (r.length) return {rows:r, kind:'Precoat invoice (text)'}; }
+  const g = pages ? parsePdfTables(pages, opts) : parseSheetRows(textToAoa(text), opts||{});
+  if (g.rows.length) return {rows:g.rows, kind:'Table (columns matched by header)'};
   return {rows:[], kind:'Not recognized'};
 }
 
@@ -525,6 +622,42 @@ function parsePrecoatText(text){
   return rows;
 }
 
+
+
+// ---------- product tags ----------
+// tags: [[name, uses]] → index keyed by lower-case name, keeping the most-used spelling
+function indexTags(tags){
+  const m = new Map();
+  for (const [t, n] of tags){ const k = String(t).trim().toLowerCase(); if (!m.has(k) || (n||0) > m.get(k).n) m.set(k, {name:String(t).trim(), n:n||0}); }
+  return m;
+}
+function tagName(idx, ...cands){ for (const c of cands){ const h = idx.get(String(c).toLowerCase()); if (h) return h.name; } return null; }
+const COLOR_WORDS = /(polar white|cocoa brown|matte black|burnished slate|copper metallic|charcoal|evergreen|hawaiian blue|royal blue|rustic red|rural red|crimson red|ash grey|slate grey|light stone|timber tan|boysenberry|black)/i;
+function suggestTags(r, o, idx, opts){
+  if (!idx || !idx.size) return [];
+  const out = [];
+  const add = (...c) => { const t = tagName(idx, ...c); if (t && !out.includes(t)) out.push(t); };
+  if (opts && opts.company) add(opts.company);
+  const g = o['Ga.'], kind = kindOf(r), w = num(o['Width']) || 0, cat = o['Product category'] || '';
+  if (g){ add(`${g}GA`, `${g}ga`); if (kind) add(`${g}GA ${kind}`, `${g}ga ${kind}`); }
+  if (kind === 'PPGL' || kind === 'PPGI') add('Pre-painted');
+  else if (kind === 'GVLM') add('GVLM', 'GALVALUME');
+  else if (kind === 'HDG') add('HDG');
+  const ctg = o['Ctg Wt.'] || ''; if (ctg) add(ctg, ctg.replace(/^G0/, 'G'));
+  const gm = String(o['Grade']||'').match(/(\d{2})/); if (gm) add(`GR${gm[1]}`);
+  if (/CSB/i.test(o['Grade']||'')) add('CSB');
+  const cm = String(o['Surface']||'').match(COLOR_WORDS); if (cm) add(cm[1]);
+  if (w && w < 20) add('Slit Coil');
+  if (g === 18 && /x 5\.25 HDG|x 2\.00 HDG/i.test(cat)) add('Hat Channel');
+  if (/prime/i.test(r.defect||'')) add('Prime'); else if (/\(SEC\)/.test(cat)) add('Secondary');
+  if (/RBW/.test(cat)) add('RBW');
+  if (/Poly/.test(cat)) add('Poly');
+  if (/ACR/.test(cat)) add('Acrylic');
+  if (/field reject|claim/i.test([r.defect, r.ref].join(' '))) add('Field Claims SDI');
+  if (/sinton/i.test(r.location||'')) add('Sinton');
+  (opts && opts.extra || []).forEach(t => add(t));
+  return out;
+}
 
 // ---------- master coil lookup (Odoo stock / product export) ----------
 function normKey(s){ return clean(s).replace(/^\[[^\]]*\]\s*/,'').toUpperCase(); }
@@ -584,7 +717,11 @@ function finalizeRow(r, ctx){
   if (o['Cost'] === null && !isPxg) flags.add('Cost');
   o['Sales Price'] = 0;
   o['Ga.'] = ga || null;
-  o['Thick.'] = num(r.thick); if (!o['Thick.']) flags.add('Thick.');
+  if (!num(r.thick) && (r._gaMin || r._gaMax)){
+    const lo = r._gaMin || r._gaMax, hi = r._gaMax || r._gaMin, mode = ctx.woThick || 'min';
+    o['Thick.'] = mode === 'max' ? hi : mode === 'mid' ? Math.round((lo+hi)/2*10000)/10000 : lo;
+  } else o['Thick.'] = num(r.thick);
+  if (!o['Thick.']) flags.add('Thick.');
   o['Width'] = num(r.width); if (!o['Width']) flags.add('Width');
   let grade = clean(r.grade);
   if (/^\d{2,3}$/.test(grade)) grade = 'GR' + grade;
@@ -601,14 +738,19 @@ function finalizeRow(r, ctx){
   if (!surf) surf = kindOf(r) && /GVLM|HDG/.test(kindOf(r)) ? 'BARE' : '';
   o['Surface'] = surf;
   const loc = r.location || ctx.location || '';
-  o['Comments'] = r.commentsManual || [kindOf(r), r.defect, r._master ? `From master ${normKey(r._master)}` : '', r.heat ? `Heat ${r.heat}` : '', loc, r.ref].filter(Boolean).join(' | ');
+  o['Comments'] = ctx.noComments && !r.commentsManual ? '' : r.commentsManual || [kindOf(r), r.defect, r._master ? `From master ${normKey(r._master)}` : '', r.heat ? `Heat ${r.heat}` : '', loc, r.ref].filter(Boolean).join(' | ');
   o['Type'] = r.type || ''; o['Units'] = num(r.units) || null; o['Shape'] = r.shape || '';
   o['Load'] = r.load || '';
+  if (r.tagsManual !== undefined && r.tagsManual !== null){
+    const list = String(r.tagsManual).split(',').map(x=>x.trim()).filter(Boolean);
+    if (ctx.tagIndex && list.some(t => !ctx.tagIndex.has(t.toLowerCase()))) flags.add('Tag#');
+    o['Tag#'] = list.map(t => (ctx.tagIndex && tagName(ctx.tagIndex, t)) || t).join(',');
+  } else if (!r.tag && ctx.tagIndex) o['Tag#'] = suggestTags(r, o, ctx.tagIndex, ctx.tagOpts).join(',');
   if (o['Cost'] && o['Wt.'] && r.amount && Math.abs(o['Cost']*o['Wt.'] - r.amount) > 0.05) flags.add('Cost');
   return {o, flags};
 }
 
-if (typeof module !== 'undefined') module.exports = { buildMasterIndex, findMaster, parseCoilZone, COLUMNS, DEFAULT_GAUGES, num, gaugeFromThickness, formatCoil, indexCategories, pickCategory, kindOf, parseSheetRows, itemsToLines, parsePrecoatPage, parseFieldReject, parseLotTable, parseKeyValue, parseAnyText, parsePrecoatText, finalizeRow };
+if (typeof module !== 'undefined') module.exports = { parsePdfTables, textToAoa, indexTags, suggestTags, buildMasterIndex, findMaster, parseCoilZone, COLUMNS, DEFAULT_GAUGES, num, gaugeFromThickness, formatCoil, indexCategories, pickCategory, kindOf, parseSheetRows, itemsToLines, parsePrecoatPage, parseFieldReject, parseLotTable, parseKeyValue, parseAnyText, parsePrecoatText, finalizeRow };
 
 </script>
 <script>
@@ -619,6 +761,9 @@ const store = { get(k,d){ try{ const v = localStorage.getItem('ssodoo_'+k); retu
 let CATS = store.get('cats', BUILTIN_CATS);
 let GAUGES = store.get('gauges', DEFAULT_GAUGES);
 let catIndex = indexCategories(CATS);
+const BUILTIN_TAGS = [["1/2 HR", 1], ["1/2\" HR Plate", 1], ["1/4\" HR Plate", 1], ["1/4\" Plate", 1], ["10 year Continental Paint", 25], ["10\" Purlin", 0], ["10.55\"", 0], ["10GA HDG", 69], ["11\" Width", 1], ["11.9375\"", 0], ["12\" Purlin", 0], ["12GA HDG", 4], ["12ga HR", 0], ["13.9375\"", 0], ["14GA HDG", 1], ["14ga HR", 0], ["15.9375\"", 0], ["16GA", 3], ["16ga HDG", 4], ["16ga HR", 0], ["17.9375\"", 0], ["18GA", 24], ["18ga GLVM", 0], ["18ga GVLM", 0], ["18ga HDG", 11], ["20GA", 1], ["20ga GLVM", 0], ["20ga GVLM", 0], ["20ga HDG", 0], ["22GA", 5], ["22ga GLVM", 0], ["22ga GVLM", 0], ["22ga HDG", 13], ["241\"", 1], ["24ga", 23], ["24ga Acrylic", 0], ["24ga Bare", 0], ["24ga Pre-Painted", 0], ["24ga x 24\"", 0], ["25 yr Warranty", 0], ["26ga", 61], ["26ga Acrylic", 0], ["26ga Bare", 0], ["26GA GVLM", 21], ["26GA HDG", 2], ["26GA Poly", 1], ["26GA PPGL", 24], ["26ga Pre-Painted", 0], ["29GA", 43], ["29GA ACR", 1], ["29ga Bare", 0], ["29GA GVLM", 11], ["29GA HDG", 6], ["29GA Poly", 16], ["29ga Pre-Painted", 10], ["29GA x 43\" GVLM", 1], ["3/8", 1], ["30\" - 39.99\"", 0], ["4\" Purlin", 0], ["40 yr Warranty", 0], ["40\" - 49.99\"", 0], ["420Y", 0], ["4400-PPXG 26 PWHT", 4], ["5.9375\"", 0], ["50\" - 59.99\"", 0], ["6\" Purlin", 0], ["60\" - 69.99\"", 0], ["645065", 1], ["645319", 2], ["685941", 1], ["7.70\"", 0], ["8\" Purlin", 0], ["8.75\"", 0], ["8.9375\"", 0], ["9.75\"", 0], ["9.9375\"", 0], ["Acrylic", 25], ["Ag Panel", 5], ["Ag Panel (41-9/16\")", 0], ["Aiimaq", 2], ["ALUMINIO (*galva*)", 1], ["Ash Grey", 0], ["AZ50", 0], ["AZ55", 0], ["BARD RED U2RM3359", 1], ["Bare", 7], ["Bare to paint", 17], ["Bare-to-paint", 36], ["Base Angle", 0], ["Bayou P~S", 0], ["Black", 10], ["Boysenberry", 0], ["Broken Coil", 0], ["BRT", 5], ["Burnished Slate", 0], ["CEE", 0], ["Charcoal", 0], ["CHNL", 0], ["Coated", 18], ["Cocoa Brown", 0], ["COMMUNITY STEEL", 14], ["Copper Metallic", 0], ["Crimson Red", 0], ["CSB", 2], ["CTL", 0], ["Drip Edge", 32], ["Dual Phase", 3], ["Evergreen", 0], ["Excess Prime", 0], ["Field Claims SDI", 17], ["Finished Goods", 0], ["Formetal", 8], ["Fully painted", 13], ["G-235", 0], ["G30", 0], ["G40", 0], ["G60", 0], ["G90", 0], ["GALVALUME", 11], ["GALVANEEAL", 1], ["GALVANIZADO", 12], ["Galvanized", 12], ["GALVATEC (HARTLEY RD.)", 5], ["GALVATEC (MOONEY RD.)", 3], ["Go Live", 593], ["GR33", 0], ["GR40", 0], ["GR50", 8], ["GR55", 0], ["GR57", 0], ["GR80", 20], ["Grade-33", 0], ["Grade-40", 0], ["Grade-50", 0], ["Grade-55", 0], ["Grade-57", 0], ["Grade-CSB", 0], ["Grey / White", 0], ["GVLM", 0], ["Hat Channel", 16], ["Hawaiian Blue", 0], ["HDG", 7], ["HDG Plate", 26], ["Heartland", 1], ["HR", 0], ["HR Plate", 3], ["HTLD", 10], ["Laminasa", 0], ["Light Stone", 0], ["Master", 1], ["Master Coil", 0], ["Matte Black", 0], ["McEvers", 8], ["MX", 140], ["NEXT LEVEL METALS", 11], ["No Warranty", 0], ["Painted (Grey / White)", 3], ["Paloma", 3], ["PCM GRD", 4], ["PCM HOU", 7], ["PCM Houston", 1], ["PINTRO", 64], ["PINTRO (*rbw*)", 3], ["Plate", 0], ["PNTD", 3], ["Polar White", 18], ["POLAR WHITE U2WM3967", 1], ["Poly", 4], ["Poly 26GA", 7], ["Pre-painted", 8], ["Prime", 0], ["Purlin", 17], ["Quaker Gray U2DM10617", 1], ["R Panel", 10], ["R-panel (43\")", 0], ["RAINBOW", 39], ["RBW", 24], ["Reconcile", 25], ["Red Ox", 0], ["ROLADO CALIENTE", 2], ["ROLADO CALIENTE DECAPADO", 1], ["ROLADO FRIO", 5], ["Roll Valley", 29], ["Roof Deck", 8], ["Royal Blue", 13], ["Rural Red", 0], ["Rustic Red", 0], ["Rustic Red U2RM10714", 1], ["Secondary", 0], ["Sheets", 1], ["Sinton", 12], ["Slate Grey", 0], ["Slit Coil", 8], ["Slit GVLM", 4], ["SLOBS", 8], ["Sold to FMB", 1], ["Square Tubing", 0], ["SSI", 79], ["SSNA", 367], ["Standing Seam", 0], ["Star Bldgs", 2], ["Tampa Processors", 1], ["TFS CTD", 18], ["Thick 29GA HDG", 1], ["Thin 26GA (28GA)", 2], ["Timber Tan", 0], ["Track and Stud", 1], ["TRANS COIL", 27], ["Tubing", 0], ["T~S", 3], ["ZEE", 0], ["ZINTROALUM", 1]];
+let TAGS = store.get('tags', BUILTIN_TAGS);
+let tagIndex = indexTags(TAGS);
 let ROWS = [];   // raw rows (editable fields)
 
 if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
@@ -644,6 +789,19 @@ $('catFile').onchange = async e => {
   const list = aoa.slice(j >= 0 ? 1 : 0).map(r => String(r[col]||'').trim()).filter(Boolean);
   CATS = [...new Set(list)]; store.set('cats', CATS); refreshCats(); render();
   log(`Loaded ${CATS.length} product categories from ${f.name}.`, 'ok');
+};
+function refreshTags(){ tagIndex = indexTags(TAGS); $('tagCount').textContent = tagIndex.size; $('tagText').value = TAGS.map(t => `${t[0]};${t[1]||0}`).join('\n'); }
+$('tagSave').onclick = () => { TAGS = $('tagText').value.split('\n').map(L => L.split(';')).filter(p => p[0] && p[0].trim()).map(p => [p[0].trim(), parseFloat(p[1])||0]); store.set('tags', TAGS); refreshTags(); render(); };
+$('tagReset').onclick = () => { TAGS = BUILTIN_TAGS.slice(); store.set('tags', TAGS); refreshTags(); render(); };
+$('tagFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const wb = XLSX.read(await f.arrayBuffer());
+  const sn = wb.SheetNames.find(n => /product tag/i.test(n)) || wb.SheetNames[0];
+  const aoa = XLSX.utils.sheet_to_json(wb.Sheets[sn], {header:1});
+  const h = (aoa[0]||[]).map(x => String(x||'').toLowerCase());
+  const ti = Math.max(0, h.findIndex(x => /tag|name/.test(x))), ni = h.findIndex(x => /#|count|using|products/.test(x));
+  TAGS = aoa.slice(1).filter(r => r[ti]).map(r => [String(r[ti]).trim(), ni >= 0 ? (parseFloat(r[ni])||0) : 0]);
+  store.set('tags', TAGS); refreshTags(); render(); log(`Loaded ${tagIndex.size} product tags from ${f.name} (sheet "${sn}").`, 'ok');
 };
 function renderGauges(){
   $('gBody').innerHTML = GAUGES.map((g,i) => `<tr><td><input type="number" value="${g[0]}" data-i="${i}" data-k="0"></td><td><input type="number" step="0.0001" value="${g[1]}" data-i="${i}" data-k="1"></td><td><input type="number" step="0.0001" value="${g[2]}" data-i="${i}" data-k="2"></td></tr>`).join('');
@@ -671,7 +829,11 @@ async function handleFiles(files){
       log(`Reading ${name}…`);
       if (/\.(xlsx|xlsm|xls|csv)$/i.test(name)) addParsed(await readSheet(f), name);
       else if (/\.pdf$/i.test(name)) addParsed(await readPdf(f), name);
-      else if (/^image\//.test(f.type) || /\.(png|jpe?g|webp)$/i.test(name)) addParsed(await readImage(f), name);
+      else if (/^image\//.test(f.type) || /\.(png|jpe?g|webp|gif|bmp)$/i.test(name)) addParsed(await readImage(f), name);
+      else if (/\.docx$/i.test(name)) addParsed(parseText(await readDocx(f)), name);
+      else if (/\.(eml|mht|mhtml)$/i.test(name)) await readEml(f, name);
+      else if (/\.html?$/i.test(name)) addParsed(parseText(htmlToText(await f.text())), name);
+      else if (/\.msg$/i.test(name)) log(`✗ ${name}: Outlook .msg can't be read in a browser — drag the attachments in, or save the email as PDF.`, 'err');
       else addParsed(parseText(await f.text()), name);
     } catch (err) { console.error(err); log(`✗ ${name}: ${err.message}`, 'err'); }
   }
@@ -695,7 +857,7 @@ async function readPdf(f){
   for (let p = 1; p <= doc.numPages; p++){
     const pg = await doc.getPage(p); const vp = pg.getViewport({scale:1});
     const tc = await pg.getTextContent();
-    const items = tc.items.filter(i => i.str && i.str.trim()).map(i => ({str:i.str, x:i.transform[4], y:vp.height - i.transform[5]}));
+    const items = tc.items.filter(i => i.str && i.str.trim()).map(i => ({str:i.str, x:i.transform[4], y:vp.height - i.transform[5], w:i.width}));
     if (items.length < 5){
       scanned++;
       const c = document.createElement('canvas'); const v2 = pg.getViewport({scale:2.5}); c.width = v2.width; c.height = v2.height;
@@ -704,7 +866,7 @@ async function readPdf(f){
     } else pages.push({items, text: itemsToLines(items).join('\n')});
   }
   if (scanned) log(`  ${scanned} scanned page(s) read with OCR — double-check values.`);
-  return parseAnyText(pages.map(p=>p.text).join('\n'), pages);
+  return parseAnyText(pages.map(p=>p.text).join('\n'), pages, {onlyAccepted: $('onlyAcc').checked});
 }
 let tessPromise = null;
 function loadTesseract(){
@@ -718,9 +880,58 @@ async function ocr(img){
   return data.text;
 }
 async function readImage(f){ const txt = await ocr(f); const r = parseText(txt); r.ocr = true; return r; }
+// ---------- Word, HTML and email ----------
+function loadScript(src){ return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('Could not load ' + src)); document.head.appendChild(s); }); }
+async function readDocx(f){
+  if (!window.JSZip) await loadScript('https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js');
+  const zip = await JSZip.loadAsync(await f.arrayBuffer());
+  const xml = await zip.file('word/document.xml').async('string');
+  const doc = new DOMParser().parseFromString(xml, 'application/xml');
+  const W = 'http://schemas.openxmlformats.org/wordprocessingml/2006/main';
+  const lines = [];
+  const body = doc.getElementsByTagNameNS(W, 'body')[0];
+  for (const node of body.children){
+    if (node.localName === 'tbl'){
+      for (const tr of node.getElementsByTagNameNS(W, 'tr')) lines.push([...tr.getElementsByTagNameNS(W, 'tc')].map(tc => tc.textContent.trim()).join('\t'));
+    } else lines.push(node.textContent);
+  }
+  return lines.join('\n');
+}
+function htmlToText(html){
+  const doc = new DOMParser().parseFromString(html, 'text/html');
+  doc.querySelectorAll('tr').forEach(tr => { tr.textContent = [...tr.children].map(td => td.textContent.replace(/\s+/g,' ').trim()).join('\t') + '\n'; });
+  doc.querySelectorAll('br,p,div,li,h1,h2,h3,h4').forEach(e => e.append('\n'));
+  return doc.body ? doc.body.textContent.replace(/\n{3,}/g, '\n\n') : html;
+}
+function qpDecode(s){ return s.replace(/=\r?\n/g, '').replace(/=([0-9A-F]{2})/gi, (m, h) => String.fromCharCode(parseInt(h, 16))); }
+async function readEml(f, name){
+  const raw = await f.text();
+  const parts = [];
+  (function walk(txt){
+    const bm = txt.match(/boundary="?([^";\r\n]+)"?/i);
+    if (!bm){ parts.push(txt); return; }
+    txt.split('--' + bm[1]).slice(1).forEach(p => { if (/boundary=/i.test(p.split(/\r?\n\r?\n/)[0])) walk(p); else parts.push(p); });
+  })(raw);
+  let bodyText = ''; const files = [];
+  for (const p of parts){
+    const i = p.search(/\r?\n\r?\n/); if (i < 0) continue;
+    const head = p.slice(0, i), body = p.slice(i).trim().replace(/--\s*$/, '');
+    const fn = (head.match(/filename\*?="?([^";\r\n]+)"?/i) || head.match(/name="?([^";\r\n]+)"?/i) || [])[1];
+    const b64 = /base64/i.test(head), qp = /quoted-printable/i.test(head);
+    if (fn && b64){
+      const bin = atob(body.replace(/\s+/g, '')); const u8 = new Uint8Array(bin.length); for (let k = 0; k < bin.length; k++) u8[k] = bin.charCodeAt(k);
+      files.push(new File([u8], fn.trim()));
+    } else if (/text\/html/i.test(head)) bodyText += '\n' + htmlToText(qp ? qpDecode(body) : (b64 ? atob(body.replace(/\s+/g,'')) : body));
+    else if (/text\/plain/i.test(head) && !bodyText) bodyText += '\n' + (qp ? qpDecode(body) : (b64 ? atob(body.replace(/\s+/g,'')) : body));
+  }
+  if (files.length) log(`  ${name}: ${files.length} attachment(s) found — reading them.`);
+  if (files.length) await handleFiles(files);
+  const r = parseText(bodyText);
+  if (r.rows.length) addParsed(r, name + ' (email text)'); else if (!files.length) log(`✗ ${name}: no coils found in the email text.`, 'err');
+}
 function parseText(t){
   t = t.replace(/\r/g,'');
-  let r = parseAnyText(t, null);
+  let r = parseAnyText(t, null, {onlyAccepted: $('onlyAcc').checked});
   if (!r.rows.length){
     // try as a tab/comma separated table
     const aoa = t.split('\n').map(L => L.includes('\t') ? L.split('\t') : L.split(/\s{2,}|,(?=(?:[^"]*"[^"]*")*[^"]*$)/));
@@ -742,9 +953,9 @@ function addParsed(r, name){
 const EDIT = [ // [label, raw field, css]
   ['Name','name','w-name'],['Mill Coil #','mill',''],['Skid #','skid',''],['Product category','categoryManual','w-cat'],
   ['Cost $/lb','cost',''],['Ga.','ga',''],['Thick.','thick',''],['Width','width',''],['Grade','grade',''],['Ctg Wt.','ctg',''],
-  ['Wt. (lb)','weight',''],['Len.','length',''],['Surface','surface','w-surf'],['Comments','commentsManual','w-com'],['Units','units',''],['Load','load',''],
+  ['Wt. (lb)','weight',''],['Len.','length',''],['Surface','surface','w-surf'],['Tags (Tag#)','tagsManual','w-com'],['Comments','commentsManual','w-com'],['Units','units',''],['Load','load',''],
 ];
-const FLAGKEY = {name:'Name',categoryManual:'Product category',cost:'Cost',ga:'Ga.',thick:'Thick.',width:'Width',grade:'Grade',ctg:'Ctg Wt.',weight:'Wt.'};
+const FLAGKEY = {tagsManual:'Tag#',name:'Name',categoryManual:'Product category',cost:'Cost',ga:'Ga.',thick:'Thick.',width:'Width',grade:'Grade',ctg:'Ctg Wt.',weight:'Wt.'};
 let MASTERS = buildMasterIndex(store.get('masters', []));
 function masterInfo(){ $('masterInfo').textContent = MASTERS.length ? `${MASTERS.length} coils loaded — grade, coating, thickness and mill coil # copied from the master` : 'Export Inventory → Stock (with Grade, Ctg Wt., Thick., Mill Coil #) to auto-fill PXG outputs'; }
 $('masterFile').onchange = async e => {
@@ -757,7 +968,8 @@ $('masterFile').onchange = async e => {
   log(`Loaded ${rows.length} coils from ${f.name} for master-coil lookup.`, 'ok');
 };
 function ctx(){ return {catIndex, gauges:GAUGES, iref:$('iref').value.trim(), costCwt: parseFloat($('cwt').value)||0, location:$('loc').value.trim(), pxg:$('pxg').checked,
-  masters: MASTERS, masterInput: $('master').value.split(',').map(s=>s.trim()).filter(Boolean)}; }
+  masters: MASTERS, masterInput: $('master').value.split(',').map(s=>s.trim()).filter(Boolean), noComments: $('noCom').checked, woThick: $('woThick').value,
+  tagIndex, tagOpts: {company: $('company').value, extra: $('extraTags').value.split(',').map(s=>s.trim()).filter(Boolean)}}; }
 function render(){
   const c = ctx(); const tb = $('tbl').tBodies[0];
   $('tbl').tHead.innerHTML = '<tr><th>#</th>' + EDIT.map(e=>`<th>${e[0]}</th>`).join('') + '<th>Source</th><th></th></tr>';
@@ -773,6 +985,7 @@ function render(){
       let v;
       if (key === 'categoryManual') v = o['Product category'];
       else if (key === 'commentsManual') v = o['Comments'];
+      else if (key === 'tagsManual') v = o['Tag#'];
       else if (key === 'cost') v = o['Cost'] ?? '';
       else if (key === 'ga') v = o['Ga.'] ?? '';
       else if (key === 'surface') v = o['Surface'];
@@ -799,7 +1012,7 @@ $('tbl').addEventListener('click', e => { const d = e.target.dataset.del; if (d 
 $('addRow').onclick = () => { ROWS.push({name:'', _file:'manual', _typeHint:''}); render(); };
 $('recalc').onclick = render;
 $('clearAll').onclick = () => { if (ROWS.length && confirm('Remove all rows?')){ ROWS = []; $('log').innerHTML = ''; render(); } };
-['iref','cwt','loc','pxg'].forEach(id => $(id).addEventListener('change', render));
+['iref','cwt','loc','pxg','noCom','woThick','company','extraTags'].forEach(id => $(id).addEventListener('change', render));
 $('master').addEventListener('change', () => { ROWS.forEach(r => { r._masterApplied = false; }); render(); });
 
 function summary(){
@@ -856,7 +1069,7 @@ $('export').onclick = async () => {
   for (const [k, rows] of Object.entries(groups)) await download(rows, k);
 };
 
-refreshCats(); renderGauges(); masterInfo(); render();
+refreshCats(); refreshTags(); renderGauges(); masterInfo(); render();
 </script>
 </body>
 </html>
