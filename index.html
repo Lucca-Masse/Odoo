@@ -156,7 +156,7 @@ footer{color:rgba(255,255,255,.75)}
   <div id="drop" class="drop">
     <div class="ico"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1F4E78" stroke-width="1.6"><rect x="3" y="6" width="12" height="12" rx="1" fill="#E9EEF3"/><ellipse cx="15" cy="12" rx="3.2" ry="6" fill="#C9D3DD"/><ellipse cx="15" cy="12" rx="1.3" ry="2.4" fill="#0F2A44"/><path d="M20 4v6M17.5 6.5 20 4l2.5 2.5" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
     <b>Drop files here</b> <span>or click to choose · paste a screenshot with Ctrl/Cmd+V</span>
-    <div class="chips"><span>Precoat invoices</span><span>CoilZone screens</span><span>SDI field rejects</span><span>Closed work orders</span><span>Toll production</span><span>Bid &amp; coil lists</span><span>Odoo uploads</span><span>Emails + attachments</span><span>Word</span><span>Screenshots (OCR)</span></div>
+    <div class="chips"><span>Precoat invoices</span><span>CoilZone screens</span><span>SDI field rejects</span><span>Closed work orders</span><span>Toll production</span><span>Bayou production</span><span>Bid &amp; coil lists</span><span>Odoo uploads</span><span>Emails + attachments</span><span>Word</span><span>Screenshots (OCR)</span></div>
     <span class="muted" style="display:none">.xlsx · .xls · .csv · .pdf (Precoat invoices, SDI field rejects, slitter work orders, aged/coil lists, any table with headers) · screenshots (OCR) · .docx · .eml emails (+ attachments) · .html · .txt — or paste a screenshot with Ctrl/Cmd+V</span>
     <input id="file" type="file" multiple accept=".xlsx,.xls,.xlsm,.csv,.pdf,.png,.jpg,.jpeg,.webp,.gif,.bmp,.txt,.docx,.eml,.mht,.html,.htm,.msg" hidden>
   </div>
@@ -214,6 +214,9 @@ footer{color:rgba(255,255,255,.75)}
       <li>Category = same gauge + type at the closest width in your list (within 1.25"; slit widths must match), else a fitting range category, else blank &amp; yellow. Never invents a name.</li>
       <li>PXG outputs: give the master coil # and load an Odoo stock export — grade, coating, thickness and mill coil # are copied from the master (Odoo values win over the screenshot).</li>
       <li>Coating shown Odoo-style (G60 → G060, ZLAM50 → AZ50). Missing grade / coating / thickness = yellow.</li>
+      <li>Processor production reports with Input / Output tag lines (e.g. Bayou Processing): one row per output tag, mill #, gauge, width, net weight, footage. <b>Thickness = Mic (Official)</b>.</li>
+      <li>Any column called Mic / Mic (Official) is read as the thickness.</li>
+      <li>Slit coils (under 20") with no exact-width category go to that gauge's Slit Coil category — same type first (e.g. 26GA HDG Slit Coil), otherwise the gauge's other slit category (e.g. 24GA galv slits → 24GA GVLM Slit Coil).</li>
       <li>Toll production reports (e.g. Magic Coil): one row per Prod Tag ID, gauge, width, grade, weight; PXG # read from the PO column. Type the master coil # to fill Mill Coil #.</li>
       <li>Slitter closed work orders print only MIN GA / MAX GA: thickness = MIN GA by default (switch to midpoint or MAX GA in Order details). A thickness from the master coil in Odoo wins.</li>
       <li>Tags (Tag# column): company tag, gauge (26ga), gauge + type (26GA PPGL), Pre-painted / GVLM / HDG, coating, grade, color, Slit Coil, Hat Channel (18GA 5.25/2.00), Prime or Secondary, RBW / Poly / Acrylic, Field Claims SDI, Sinton — only if the tag exists in Odoo. Edit per coil in the grid.</li>
@@ -325,6 +328,14 @@ function pickCategory(row, idx, opts){
     if (!best || score < best.score) best = {score, name:c.name};
   }
   if (best) return best.name;
+  if (slit){
+    // slit coils with no exact width: use the gauge's slit-coil category (same type first, then any type)
+    const all = [...idx.all];
+    const sameKind = all.find(c => new RegExp(`^All / ${g}GA ${kind} Slit Coils?$`, 'i').test(c));
+    if (sameKind) return sameKind;
+    const anySlit = all.find(c => new RegExp(`^All / ${g}GA \\w+ Slit Coils?$`, 'i').test(c));
+    if (anySlit) return anySlit;
+  }
   for (const r of idx.ranges){
     if (r.g !== g) continue;
     const ok = r.kind === kind || (r.kind === 'PAINTED' && (kind === 'PPGI' || kind === 'PPGL'));
@@ -340,12 +351,12 @@ const HEADER_MAP = [
   ['parent', [/^parent ?(lot|coil) ?#?$/]],
   ['skid',   [/^skid ?#?$/]],
   ['ga',     [/^ga\.?$/]],
-  ['thick',  [/^thick(ness)?\.?( ?\(in(ches)?\))?$/, /^gauge$/, /^gage$/]],
+  ['thick',  [/^thick(ness)?\.?( ?\(in(ches)?\))?$/, /^gauge$/, /^gage$/, /^mic\.?( ?\(official\))?$/, /^mic official$/]],
   ['tag',    [/^tag ?#$/]],
   ['shape',  [/^shape$/]],
   ['quality',[/^quality$/]],
   ['width',  [/^width( ?\(in(ches)?\))?$/]],
-  ['weight', [/^(tot(al)? ?)?weight( ?\(lb|pounds\))?$/, /^wt\.?( ?\(lb\))?$/, /^actual weight$/, /^net ?weight$/, /^lot qty$/, /^lbs?$/]],
+  ['weight', [/^(tot(al)? ?)?weight( ?\(lb|pounds\))?$/, /^wt\.?( ?\(lb\))?$/, /^actual weight$/, /^net ?weight$/, /^net ?wt\.?$/, /^lot qty$/, /^lbs?$/]],
   ['length', [/^len(gth)?\.?( ?\(ft|feet\))?$/, /^ln ?ft$/, /^lineal ?footage$/, /^length \(in feet\)$/]],
   ['grade',  [/^grade$/]],
   ['ctg',    [/^substrate$/, /^metal ?type$/, /^ctg ?wt\.?$/, /^coating( weight)?$/, /^commodity$/]],
@@ -378,13 +389,13 @@ function parseSheetRows(aoa, opts){
     const r = aoa[i] || [];
     const keys = r.map(mapHeader);
     const hits = keys.filter(Boolean).length;
-    if (hits >= 3 && keys.includes('coil') || (hits >= 4)){
+    if (hits >= 3 && (keys.includes('coil') || keys.includes('tag')) || (hits >= 4)){
       map = keys; load++;
       isTemplate = keys.includes('category') && keys.includes('iref');
       continue;
     }
     if (!map) continue;
-    const get = k => { const j = map.indexOf(k); return j >= 0 ? r[j] : null; };
+    const get = k => { let j = map.indexOf(k); if (k === 'coil' && j < 0 && !isTemplate) j = map.indexOf('tag'); return j >= 0 ? r[j] : null; };
     const coil = clean(get('coil'));
     if (!coil || /^total/i.test(coil) || /^-+$/.test(coil)) continue;
     if (r.some(v => /^\s*total\s*$/i.test(String(v||''))) && !num(get('weight'))) continue;
@@ -401,7 +412,7 @@ function parseSheetRows(aoa, opts){
       surface: clean(get('color')), topcoat: clean(get('topcoat')), defect: clean(get('defect')),
       location: clean(get('location')), heat: clean(get('heat')), units: num(get('pieces')),
       cost: cost || (cwt ? cwt/100 : null), category: clean(get('category')),
-      load: clean(get('load')) || `Load ${load}`, tag: clean(get('tag')), shape: clean(get('shape')), type: isTemplate ? clean(get('group')) : '',
+      load: clean(get('load')) || `Load ${load}`, tag: isTemplate ? clean(get('tag')) : '', shape: clean(get('shape')), type: isTemplate ? clean(get('group')) : '',
       commentsManual: isTemplate ? clean(get('defect')) : '', iref: clean(get('iref')),
       _typeHint: [clean(get('group')), clean(get('ctg'))].join(' '), _src: isTemplate ? 'template' : 'sheet',
     };
@@ -563,6 +574,22 @@ function parseTollProduction(text){
   return rows;
 }
 
+
+// ---------- Bayou-style production reports (Input / Output tag lines) ----------
+function parseIOProduction(text){
+  const rows = []; const wo = (text.match(/WO\s*#\s*(\d+)/i)||text.match(/\n(\d{6})\n/)||[])[1] || '';
+  const po = (text.match(/Customer PO\s+(\S+)/i)||[])[1] || '';
+  const re = /^\s*(?:Output:\s+)?(\d{4,}[A-Z]{1,2})\s+([A-Z]+)\s+(\d+)\s+(\d{1,2})\s+(0?\.\d+)\s+(?:\S+\s+)?(\d{1,3}\.\d{2,4})\s+([\d,]+)\s+([\d,]+)\s+(\d+)\s+(\S+)/;
+  let parent = '';
+  for (const L of text.split('\n')){
+    const inp = L.match(/Input:\s+(\d{4,})\b/); if (inp){ parent = inp[1]; continue; }
+    const m = L.match(re); if (!m) continue;
+    rows.push({ name: m[1], mill: m[10], parent, ga: +m[4], thick: +m[5], width: +m[6], weight: num(m[8]), length: +m[9], units: +m[3],
+      surface: 'BARE', _typeHint: m[2], defect: parent ? `Slit from ${parent}` : '', ref: wo ? `WO ${wo}` : '', iref: po, pxg: po, cost: null, _src: 'io', _pxg: true });
+  }
+  return rows;
+}
+
 // ---------- key/value pages (SDI web checkout etc.) ----------
 function parseKeyValue(text){
   const g = re => { const m = text.match(re); return m ? clean(m[1]) : ''; };
@@ -699,6 +726,7 @@ function parseAnyText(text, pages, opts){
   }
   if (/Field Reject Notification/i.test(text)){ const r = parseFieldReject(text.replace(/\n/g,' ')); if (r.length) return {rows:r, kind:'SDI field reject'}; }
   if (/Toll Production/i.test(text) && /Prod Tag/i.test(text)){ const r = parseTollProduction(text); if (r.length) return {rows:r, kind:'Toll production report'}; }
+  if (/Input:/.test(text) && /Output:/.test(text)){ const r = parseIOProduction(text); if (r.length) return {rows:r, kind:'Processor production report'}; }
   if (/Lot Number\s+Pieces/i.test(text)){ const r = parseLotTable(text); if (r.length) return {rows:r, kind:'Lot / slitter list'}; }
   if (/Metal\s*Spec/i.test(text) && /Coil\s*#/i.test(text)){ const r = parseCoilZone(text); if (r.length) return {rows:r, kind:'Precoat CoilZone coil details'}; }
   if (/Coil No\.?:/i.test(text)){ const r = parseKeyValue(text); if (r.length) return {rows:r, kind:'Coil detail page'}; }
