@@ -63,6 +63,8 @@ footer{text-align:center;color:var(--steel);font-size:12px;padding:20px}
     <div><label>Internal reference (PO / SO / PXG) *</label><input id="iref" type="text" placeholder="e.g. P01585 or PXG/00183 - P01212"></div>
     <div><label>Price per CWT override (optional)</label><input id="cwt" type="number" step="0.01" placeholder="e.g. 18.00 → $0.18/lb"></div>
     <div><label>Location / plant note (optional)</label><input id="loc" type="text" placeholder="e.g. Precoat Houston TX"></div>
+    <div><label>Master coil # (PXG outputs, optional)</label><input id="master" type="text" placeholder="e.g. 01 14 00129260 00"></div>
+    <div><label>Odoo stock export (master coil specs, optional)</label><input id="masterFile" type="file" accept=".xlsx,.xls,.csv"><div class="muted" id="masterInfo"></div></div>
     <div><label>Split export</label>
       <select id="split"><option value="">One file</option><option value="load">One file per Load</option><option value="location">One file per location / plant</option><option value="mill">One file per master / mill coil</option><option value="halves">Two halves</option></select></div>
   </div>
@@ -124,6 +126,8 @@ footer{text-align:center;color:var(--steel);font-size:12px;padding:20px}
       <li>Cost = price per CWT ÷ 100, checked against the invoice amount. PXG outputs: Cost left blank.</li>
       <li>Type: painted galvalume (AZ/ZLAM/CTGL) = PPGL · painted galvanized (G30–G90) = PPGI · bare galvalume = GVLM · bare galvanized = HDG.</li>
       <li>Category = same gauge + type at the closest width in your list (within 1.25"; slit widths must match), else a fitting range category, else blank &amp; yellow. Never invents a name.</li>
+      <li>PXG outputs: give the master coil # and load an Odoo stock export — grade, coating, thickness and mill coil # are copied from the master (Odoo values win over the screenshot).</li>
+      <li>Coating shown Odoo-style (G60 → G060, ZLAM50 → AZ50). Missing grade / coating / thickness = yellow.</li>
       <li>"Granite City" = PCM Northgate in Odoo. Precoat purchases: one file per plant (use Split → location).</li>
       <li>Nothing is sent anywhere: files are read in your browser only. This tool never changes Odoo.</li>
     </ul>
@@ -460,6 +464,35 @@ function parseKeyValue(text){
   }];
 }
 
+
+// ---------- Precoat CoilZone "Coil Details" (screenshots / copied text) ----------
+const PRECOAT_PLANTS = {'02':'Precoat Granite City (PCM Northgate)','05':'Precoat Houston TX','08':'Precoat Portage','14':'Precoat Greenfield','15':'Precoat Kingsbury','16':'Precoat Hawesville KY','17':'Precoat Weirton WV'};
+function plantName(coil){ const m = String(coil||'').match(/^\d{2} (\d{2}) /); return m && PRECOAT_PLANTS[m[1]] ? PRECOAT_PLANTS[m[1]] : ''; }
+function parseCoilZone(text){
+  const rows = [];
+  const t = text.replace(/\r/g,'');
+  const re = /Coil\s*#\s*:?\s*(\d{1,2}\s+\d{1,2}\s+\d{5,8}\s+\d{1,2})/gi;
+  const hits = []; let m;
+  while ((m = re.exec(t))) hits.push({i:m.index, coil:formatCoil(m[1])});
+  hits.forEach((h, k) => {
+    const seg = t.slice(Math.max(0, h.i - 400), k+1 < hits.length ? hits[k+1].i : t.length);
+    const own = t.slice(h.i, k+1 < hits.length ? hits[k+1].i : t.length);
+    const spec = own.match(/Metal\s*Spec\s*:?\s*(0?\.\d+)\s+([\d.]+)\s+(\S+)\s+([A-Z]+)/i) || seg.match(/Metal\s*Spec\s*:?\s*(0?\.\d+)\s+([\d.]+)\s+(\S+)\s+([A-Z]+)/i);
+    const nums = own.match(/Actual\s*Weight[^\n]*\n\s*([\d,]+)\s+([\d,]+)\s+([\d,]+)/i);
+    const status = (own.match(/(COATED|BARE|UNCOATED)[^\n]*/i)||[''])[0];
+    const prime = /PRIME/i.test(own) ? 'Prime' : (/SECONDARY|SEC\b/i.test(own) ? 'Secondary' : '');
+    const typ = spec ? spec[4] : '';
+    rows.push({
+      name: h.coil, thick: spec ? num(spec[1]) : null, width: spec ? num(spec[2]) : null, grade: spec ? spec[3] : '',
+      ctg: '', weight: nums ? num(nums[1]) : null, length: nums ? num(nums[3]) : null,
+      surface: /COATED/i.test(status) && !/UNCOATED/i.test(status) ? 'COATED' : (/BARE|UNCOATED/i.test(status) ? 'BARE' : ''),
+      defect: [prime, /COATED/i.test(status) ? 'coated' : ''].filter(Boolean).join(', '),
+      location: plantName(h.coil), _typeHint: `${typ} ${/COATED/i.test(status) ? 'PREPAINTED COAT' : ''}`, _src: 'coilzone',
+    });
+  });
+  return rows;
+}
+
 function parseAnyText(text, pages){
   // pages: [{items, text}] when from PDF
   if (/PRECOAT METALS/i.test(text) && /INVOICE/i.test(text) && pages && pages.some(p=>p.items)){
@@ -467,6 +500,7 @@ function parseAnyText(text, pages){
   }
   if (/Field Reject Notification/i.test(text)){ const r = parseFieldReject(text.replace(/\n/g,' ')); if (r.length) return {rows:r, kind:'SDI field reject'}; }
   if (/Lot Number\s+Pieces/i.test(text)){ const r = parseLotTable(text); if (r.length) return {rows:r, kind:'Lot / slitter list'}; }
+  if (/Metal\s*Spec/i.test(text) && /Coil\s*#/i.test(text)){ const r = parseCoilZone(text); if (r.length) return {rows:r, kind:'Precoat CoilZone coil details'}; }
   if (/Coil No\.?:/i.test(text)){ const r = parseKeyValue(text); if (r.length) return {rows:r, kind:'Coil detail page'}; }
   if (/PRECOAT/i.test(text)){ const r = parsePrecoatText(text); if (r.length) return {rows:r, kind:'Precoat invoice (text)'}; }
   return {rows:[], kind:'Not recognized'};
@@ -491,10 +525,44 @@ function parsePrecoatText(text){
   return rows;
 }
 
+
+// ---------- master coil lookup (Odoo stock / product export) ----------
+function normKey(s){ return clean(s).replace(/^\[[^\]]*\]\s*/,'').toUpperCase(); }
+function buildMasterIndex(rows){
+  const list = [];
+  for (const r of rows){
+    const full = normKey(r.name);
+    const parts = full.split('/').map(x => x.trim()).filter(Boolean);
+    list.push({keys: new Set([full, ...parts, normKey(r.mill)].filter(Boolean)), r});
+  }
+  return list;
+}
+function findMaster(row, ctx){
+  if (!ctx.masters || !ctx.masters.length) return null;
+  const cands = [];
+  (ctx.masterInput||[]).forEach(x => cands.push(normKey(x)));
+  [row.parent, row.mill].forEach(x => x && cands.push(normKey(x)));
+  const m = String(row.name||'').match(/^(\d{2} \d{2} \d{8}) \d{2}$/);
+  if (m) cands.push(m[1] + ' 00');
+  for (const c of cands){ const hit = ctx.masters.find(e => e.keys.has(c)); if (hit) return hit.r; }
+  return null;
+}
+
 // ---------- finishing: compute Odoo row + flags ----------
 function finalizeRow(r, ctx){
   const flags = new Set();
   const o = {};
+  const master = findMaster(r, ctx);
+  if (master && !r._masterApplied){
+    r._masterApplied = true; r._master = master.name;
+    if (master.thick) r.thick = master.thick;
+    if (master.grade) r.grade = master.grade;
+    if (master.ctg) r.ctg = master.ctg;
+    if (!r.ga && master.ga) r.ga = master.ga;
+    if (master.mill && (!r.mill || r.mill === r.name)) r.mill = master.mill;
+    if (master.width && (!r.width || (r.width > 20 && Math.abs(master.width - r.width) < 0.05))) r.width = r.width && r.width < 20 ? r.width : master.width;
+    if (!r.surface && master.surface && /BARE|DRY|OIL/i.test(master.surface) === false) r.surface = master.surface;
+  }
   o['Name'] = r.name || ''; if (!o['Name']) flags.add('Name');
   o['Mill Coil #'] = r.mill || r.name || '';
   o['Skid #'] = r.skid || '';
@@ -516,10 +584,16 @@ function finalizeRow(r, ctx){
   if (o['Cost'] === null && !isPxg) flags.add('Cost');
   o['Sales Price'] = 0;
   o['Ga.'] = ga || null;
-  o['Thick.'] = num(r.thick);
+  o['Thick.'] = num(r.thick); if (!o['Thick.']) flags.add('Thick.');
   o['Width'] = num(r.width); if (!o['Width']) flags.add('Width');
-  o['Grade'] = r.grade || '';
-  o['Ctg Wt.'] = r.ctg || '';
+  let grade = clean(r.grade);
+  if (/^\d{2,3}$/.test(grade)) grade = 'GR' + grade;
+  o['Grade'] = grade; if (!grade) flags.add('Grade');
+  let ctg = clean(r.ctg).toUpperCase();
+  if (/^G\d{2}$/.test(ctg)) ctg = 'G0' + ctg.slice(1);          // G60 -> G060 (Odoo style)
+  if (/^ZLAM(\d+)$/.test(ctg)) ctg = 'AZ' + ctg.slice(4);        // BlueScope ZLAM50 -> AZ50
+  if (ctg && !/^(G\d{3}|AZM?\d{2,3}|CTGL|HR|CR|PO|AL|ZM\d+|Z\d{2,3})$/.test(ctg)) ctg = '';
+  o['Ctg Wt.'] = ctg; if (!ctg) flags.add('Ctg Wt.');
   o['Wt.'] = num(r.weight); if (!o['Wt.']) flags.add('Wt.');
   o['Len.'] = num(r.length);
   let surf = r.surface || '';
@@ -527,14 +601,14 @@ function finalizeRow(r, ctx){
   if (!surf) surf = kindOf(r) && /GVLM|HDG/.test(kindOf(r)) ? 'BARE' : '';
   o['Surface'] = surf;
   const loc = r.location || ctx.location || '';
-  o['Comments'] = r.commentsManual || [kindOf(r), r.defect, r.heat ? `Heat ${r.heat}` : '', loc, r.ref].filter(Boolean).join(' | ');
+  o['Comments'] = r.commentsManual || [kindOf(r), r.defect, r._master ? `From master ${normKey(r._master)}` : '', r.heat ? `Heat ${r.heat}` : '', loc, r.ref].filter(Boolean).join(' | ');
   o['Type'] = r.type || ''; o['Units'] = num(r.units) || null; o['Shape'] = r.shape || '';
   o['Load'] = r.load || '';
   if (o['Cost'] && o['Wt.'] && r.amount && Math.abs(o['Cost']*o['Wt.'] - r.amount) > 0.05) flags.add('Cost');
   return {o, flags};
 }
 
-if (typeof module !== 'undefined') module.exports = { COLUMNS, DEFAULT_GAUGES, num, gaugeFromThickness, formatCoil, indexCategories, pickCategory, kindOf, parseSheetRows, itemsToLines, parsePrecoatPage, parseFieldReject, parseLotTable, parseKeyValue, parseAnyText, parsePrecoatText, finalizeRow };
+if (typeof module !== 'undefined') module.exports = { buildMasterIndex, findMaster, parseCoilZone, COLUMNS, DEFAULT_GAUGES, num, gaugeFromThickness, formatCoil, indexCategories, pickCategory, kindOf, parseSheetRows, itemsToLines, parsePrecoatPage, parseFieldReject, parseLotTable, parseKeyValue, parseAnyText, parsePrecoatText, finalizeRow };
 
 </script>
 <script>
@@ -670,8 +744,20 @@ const EDIT = [ // [label, raw field, css]
   ['Cost $/lb','cost',''],['Ga.','ga',''],['Thick.','thick',''],['Width','width',''],['Grade','grade',''],['Ctg Wt.','ctg',''],
   ['Wt. (lb)','weight',''],['Len.','length',''],['Surface','surface','w-surf'],['Comments','commentsManual','w-com'],['Units','units',''],['Load','load',''],
 ];
-const FLAGKEY = {name:'Name',categoryManual:'Product category',cost:'Cost',ga:'Ga.',width:'Width',weight:'Wt.'};
-function ctx(){ return {catIndex, gauges:GAUGES, iref:$('iref').value.trim(), costCwt: parseFloat($('cwt').value)||0, location:$('loc').value.trim(), pxg:$('pxg').checked}; }
+const FLAGKEY = {name:'Name',categoryManual:'Product category',cost:'Cost',ga:'Ga.',thick:'Thick.',width:'Width',grade:'Grade',ctg:'Ctg Wt.',weight:'Wt.'};
+let MASTERS = buildMasterIndex(store.get('masters', []));
+function masterInfo(){ $('masterInfo').textContent = MASTERS.length ? `${MASTERS.length} coils loaded — grade, coating, thickness and mill coil # copied from the master` : 'Export Inventory → Stock (with Grade, Ctg Wt., Thick., Mill Coil #) to auto-fill PXG outputs'; }
+$('masterFile').onchange = async e => {
+  const f = e.target.files[0]; if (!f) return;
+  const wb = XLSX.read(await f.arrayBuffer());
+  const aoa = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], {header:1, raw:true, defval:null});
+  const rows = parseSheetRows(aoa, {}).rows.map(r => ({name:r.name, mill:r.mill, thick:r.thick, ga:r.ga, width:r.width, grade:r.grade, ctg:r.ctg, surface:r.surface}));
+  MASTERS = buildMasterIndex(rows); store.set('masters', rows); masterInfo();
+  ROWS.forEach(r => { r._masterApplied = false; }); render();
+  log(`Loaded ${rows.length} coils from ${f.name} for master-coil lookup.`, 'ok');
+};
+function ctx(){ return {catIndex, gauges:GAUGES, iref:$('iref').value.trim(), costCwt: parseFloat($('cwt').value)||0, location:$('loc').value.trim(), pxg:$('pxg').checked,
+  masters: MASTERS, masterInput: $('master').value.split(',').map(s=>s.trim()).filter(Boolean)}; }
 function render(){
   const c = ctx(); const tb = $('tbl').tBodies[0];
   $('tbl').tHead.innerHTML = '<tr><th>#</th>' + EDIT.map(e=>`<th>${e[0]}</th>`).join('') + '<th>Source</th><th></th></tr>';
@@ -714,6 +800,7 @@ $('addRow').onclick = () => { ROWS.push({name:'', _file:'manual', _typeHint:''})
 $('recalc').onclick = render;
 $('clearAll').onclick = () => { if (ROWS.length && confirm('Remove all rows?')){ ROWS = []; $('log').innerHTML = ''; render(); } };
 ['iref','cwt','loc','pxg'].forEach(id => $(id).addEventListener('change', render));
+$('master').addEventListener('change', () => { ROWS.forEach(r => { r._masterApplied = false; }); render(); });
 
 function summary(){
   if (!ROWS.length){ $('summary').textContent = 'No coils yet.'; return; }
@@ -769,7 +856,7 @@ $('export').onclick = async () => {
   for (const [k, rows] of Object.entries(groups)) await download(rows, k);
 };
 
-refreshCats(); renderGauges(); render();
+refreshCats(); renderGauges(); masterInfo(); render();
 </script>
 </body>
 </html>
